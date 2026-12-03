@@ -1,0 +1,17 @@
+// Example model. Copy this pattern for your own tables: one file per model in this folder, named after it
+// (user.prisma, projectGallery.prisma), then run `pnpm db:migrate:dev --name <change>`.
+//
+// Conventions: ids are uuid v7 stored as a real uuid column. The client uses camelCase names and the database
+// uses snake_case (`@map`). Indexes get an explicit name (`map`), so they never change when Prisma does.
+model Note {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  title   String  @db.VarChar(120)
+  content String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([createdAt], map: "note_created_at_index")
+  @@map("notes")
+}

@@ -1,0 +1,96 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+	"plugins": [
+		"./biome/no-function-declaration.grit",
+		{
+			"path": "./biome/no-local-type-declaration.grit",
+			"includes": [
+				"src/**/*.ts",
+				"!src/types/**",
+				"!src/generated/**",
+				"!**/*.spec.ts",
+				"!**/*.e2e-spec.ts",
+				"!test/**"
+			]
+		}
+	],
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": true,
+		"includes": [
+			"**",
+			"!node_modules",
+			"!dist",
+			"!coverage",
+			"!src/generated",
+			"!storage",
+			"!CHANGELOG.md"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"formatWithErrors": false,
+		"indentStyle": "tab",
+		"lineEnding": "lf",
+		"lineWidth": 100,
+		"bracketSameLine": true,
+		"expand": "auto"
+	},
+	"linter": {
+		"enabled": true,
+		"domains": {
+			"project": "recommended",
+			"types": "recommended"
+		},
+		"rules": {
+			"performance": {
+				"noNamespaceImport": "error"
+			},
+			"style": {
+				"useImportType": "off",
+				"useFilenamingConvention": {
+					"level": "error",
+					"options": {
+						"strictCase": false,
+						"filenameCases": ["camelCase"]
+					}
+				}
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"trailingCommas": "all",
+			"semicolons": "asNeeded",
+			"arrowParentheses": "asNeeded",
+			"quoteStyle": "single"
+		},
+		"parser": {
+			"unsafeParameterDecoratorsEnabled": true
+		}
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"preset": "recommended",
+				"organizeImports": "off"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/*.e2e-spec.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": "off"
+					}
+				}
+			}
+		}
+	]
+}

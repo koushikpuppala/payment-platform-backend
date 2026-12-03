@@ -1,0 +1,15 @@
+# Version prefix for installed packages (~ takes patch updates only)
+savePrefix: "~"
+
+# Packages allowed to run install scripts. Everything else stays blocked.
+permissions:
+  "@prisma/engines":
+    build: true
+  esbuild:
+    build: true
+  prisma:
+    build: true
+
+# Floors for vulnerable transitive versions; drop an entry once its parent depends on the fixed version.
+overrides:
+  "effect@<3.22.1": ~3.22.1

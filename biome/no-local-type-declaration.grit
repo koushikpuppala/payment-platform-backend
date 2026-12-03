@@ -1,0 +1,10 @@
+language js
+
+or {
+	TsTypeAliasDeclaration(),
+	TsInterfaceDeclaration(),
+	TsEnumDeclaration(),
+	TsObjectType()
+} as $type where {
+	register_diagnostic(span=$type, message="Declare shared types in src/types and import them with `import type`.", severity="warn")
+}

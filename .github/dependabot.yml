@@ -1,0 +1,60 @@
+version: 2
+
+updates:
+  # Track pnpm dependencies
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    open-pull-requests-limit: 5
+    # The Nest CLI needs TypeScript 6 (see AGENTS.md). Do not propose TypeScript 7 until it supports it.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    labels:
+      - "dependencies"
+    # Packages that must move together arrive as one pull request, so the lockfile never holds a half
+    # upgraded set.
+    groups:
+      nestjs:
+        patterns: ["@nestjs/*"]
+      testing:
+        patterns: ["vitest", "@vitest/*", "@testing-library/*", "supertest"]
+      tooling:
+        patterns:
+          [
+            "@biomejs/*",
+            "semantic-release",
+            "@semantic-release/*",
+            "typescript",
+            "@swc/*",
+            "unplugin-swc",
+          ]
+
+  # Track GitHub Actions workflow updates
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    open-pull-requests-limit: 3
+    labels:
+      - "ci"
+      - "actions"
+
+  # Track the base image in the Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "docker"
+      include: "scope"
+    open-pull-requests-limit: 2
+    labels:
+      - "docker"

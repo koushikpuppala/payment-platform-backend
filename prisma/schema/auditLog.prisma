@@ -1,0 +1,31 @@
+// The audit log: one row for every change to data, saved in the same transaction as the change itself.
+// AUDIT_LOG_ENABLED=false stops new rows from being written. The table stays and stays readable.
+model AuditLog {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  action   AuditAction
+  entity   String
+  entityId String      @map("entity_id")
+
+  oldData Json? @map("old_data")
+  newData Json? @map("new_data")
+
+  actor     String?
+  ipAddress String? @map("ip_address")
+  userAgent String? @map("user_agent")
+  requestId String? @map("request_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt], map: "audit_log_created_at_index")
+  @@index([requestId], map: "audit_log_request_id_index")
+  @@index([actor], map: "audit_log_actor_index")
+  @@index([entity, entityId], map: "audit_log_entity_index")
+  @@map("audit_logs")
+}
+
+enum AuditAction {
+  CREATE @map("create")
+  UPDATE @map("update")
+  DELETE @map("delete")
+}

@@ -1,0 +1,131 @@
+import request from 'supertest'
+import { DatabaseService } from '../src/database/database.service.js'
+import { createApp } from './app.js'
+import { useEnv } from './env.js'
+
+type AuditRow = {
+	action: string
+	entity: string
+	entityId: string
+	actor: string | null
+	requestId: string | null
+	oldData: { title: string } | null
+	newData: { title: string } | null
+}
+
+const startApp = async (env: Record<string, string | undefined>) => {
+	const settings = useEnv()
+
+	settings.set(env)
+
+	const app = await createApp()
+	const db = app.get(DatabaseService)
+
+	await db.auditLog.deleteMany()
+	await db.note.deleteMany()
+
+	return {
+		app,
+		db,
+		http: () => request(app.getHttpServer()),
+		stop: async () => {
+			settings.restore()
+			await app.close()
+		},
+	}
+}
+
+describe('Audit log, switched on (e2e)', () => {
+	let ctx: Awaited<ReturnType<typeof startApp>>
+
+	beforeAll(async () => {
+		ctx = await startApp({ AUDIT_LOG_ENABLED: 'true' })
+	})
+
+	afterAll(() => ctx.stop())
+
+	it('records create, update and delete with the data before and after', async () => {
+		const created = await ctx.http().post('/api/v1/notes').send({ title: 'First' }).expect(201)
+		const id: string = created.body.result.id
+
+		await ctx.http().patch(`/api/v1/notes/${id}`).send({ title: 'Renamed' }).expect(200)
+		await ctx.http().delete(`/api/v1/notes/${id}`).expect(200)
+
+		const { body } = await ctx
+			.http()
+			.get(`/api/v1/audit-logs?entity=note&entityId=${id}`)
+			.expect(200)
+		const rows: AuditRow[] = body.result.slice().reverse()
+
+		expect(rows.map(row => row.action)).toEqual(['CREATE', 'UPDATE', 'DELETE'])
+		expect(rows[0]).toMatchObject({
+			oldData: null,
+			newData: { title: 'First' },
+			actor: 'anonymous',
+		})
+		expect(rows[1]).toMatchObject({ oldData: { title: 'First' }, newData: { title: 'Renamed' } })
+		expect(rows[2]).toMatchObject({ oldData: { title: 'Renamed' }, newData: null })
+		expect(rows[0]?.requestId).toBe(created.body.requestId)
+	})
+
+	it('filters by action and pages the results', async () => {
+		await ctx.db.auditLog.deleteMany()
+		for (const title of ['a', 'b'])
+			await ctx.http().post('/api/v1/notes').send({ title }).expect(201)
+
+		const creates = await ctx.http().get('/api/v1/audit-logs?action=CREATE&limit=1').expect(200)
+
+		expect(creates.body.result).toHaveLength(1)
+		expect(creates.body.pagination).toMatchObject({ total: 2, totalPages: 2 })
+
+		const updates = await ctx.http().get('/api/v1/audit-logs?action=UPDATE').expect(200)
+
+		expect(updates.body.result).toHaveLength(0)
+		await ctx.http().get('/api/v1/audit-logs?action=EXPLODE').expect(400)
+	})
+
+	it('records nothing for a change that fails', async () => {
+		await ctx.db.auditLog.deleteMany()
+		await ctx
+			.http()
+			.patch('/api/v1/notes/00000000-0000-4000-8000-000000000000')
+			.send({ title: 'x' })
+			.expect(404)
+
+		expect(await ctx.db.auditLog.count()).toBe(0)
+	})
+})
+
+describe('Audit log, who made the change (e2e)', () => {
+	it('records the API key as the actor when the guard is on', async () => {
+		const ctx = await startApp({ AUDIT_LOG_ENABLED: 'true', API_KEY: 'secret-key' })
+
+		try {
+			await ctx
+				.http()
+				.post('/api/v1/notes')
+				.set('x-api-key', 'secret-key')
+				.send({ title: 'Keyed' })
+				.expect(201)
+
+			expect(await ctx.db.auditLog.findFirst()).toMatchObject({ actor: 'api-key' })
+		} finally {
+			await ctx.stop()
+		}
+	})
+})
+
+describe('Audit log, switched off (e2e)', () => {
+	it('still makes the change, but writes no audit row', async () => {
+		const ctx = await startApp({ AUDIT_LOG_ENABLED: 'false' })
+
+		try {
+			await ctx.http().post('/api/v1/notes').send({ title: 'Quiet' }).expect(201)
+
+			expect(await ctx.db.note.count()).toBe(1)
+			expect(await ctx.db.auditLog.count()).toBe(0)
+		} finally {
+			await ctx.stop()
+		}
+	})
+})

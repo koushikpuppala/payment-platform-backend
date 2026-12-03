@@ -1,0 +1,23 @@
+name: CodeQL config
+
+# security-extended: the default security queries plus lower-precision ones worth a look.
+queries:
+  - uses: security-extended
+
+# Tests, generated output and tooling folders only add noise; real source lives in src.
+paths-ignore:
+  - "**/node_modules"
+  - "**/dist"
+  - "**/.next"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.spec.ts"
+  - "**/*.e2e-spec.ts"
+  - test
+
+# Style-only rules that bury the security findings.
+query-filters:
+  - exclude:
+      id: js/unused-local-variable
+  - exclude:
+      id: js/useless-assignment-to-local

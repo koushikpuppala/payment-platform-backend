@@ -1,0 +1,116 @@
+# NestJS Template
+
+## Stack
+
+- **Runtime**: TypeScript 6 (the Nest CLI does not support 7 yet), Node pinned in the Dockerfile
+- **Framework**: NestJS 12 on Express, ESM only (relative imports end in `.js`)
+- **Data**: PostgreSQL 17 through Prisma 7, Redis through `ioredis` (the cache fails open)
+- **Validation**: `class-validator` through a global `ValidationPipe`
+- **Logging**: Winston, always on (console, plus daily rotating files unless `LOG_TO_FILE=false`). Audit log in `audit_logs` and an audit file, `AUDIT_LOG_ENABLED` turns it on or off. Sentry is optional (`ENABLE_SENTRY`)
+- **Security**: Helmet, rate limiting (`@nestjs/throttler`), body size limit, strict CORS, API key guard, production safety checks
+- **Tooling**: Biome, Vitest and Supertest, Docker Compose for local services
+- **Package manager**: pnpm 12, `savePrefix: '~'` in `pnpm-workspace.yaml`, `packageManager` pinned in `package.json`
+
+## Commands
+
+```bash
+pnpm install
+cp .env.example .env                  # first time only
+docker compose up -d --wait           # local PostgreSQL and Redis
+pnpm db:generate                      # build the Prisma client: after install and after schema edits
+pnpm db:migrate:dev --name <change>   # create and apply a migration
+pnpm start:dev                        # watch mode on PORT (8080 by default)
+pnpm build
+pnpm test                             # unit tests, *.spec.ts beside the code
+pnpm test:e2e                         # test/*.e2e-spec.ts, needs the services and migrations
+pnpm check                            # biome check (lint and format)
+
+# Docker image (listens on 8080, applies migrations on start)
+docker build -t nestjs-template . && docker run -p 8080:8080 -e API_KEY=... -e ORIGIN=... -e DATABASE_URL=... -e REDIS_URL=... nestjs-template
+```
+
+CI runs lint, build, unit and API tests, a Docker build, a dependency audit and a secret scan on every pull request. PR titles follow Conventional Commits.
+
+## Folder map
+
+| Folder                            | Holds                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/main.ts`, `src/bootstrap.ts` | start the app, and `configureApp` (everything a request passes through, shared with e2e) |
+| `src/config`                      | `Configuration`: every environment setting, typed                                        |
+| `src/database`, `src/redis`       | the Prisma client as a provider, the Redis client and `CacheService`                     |
+| `src/modules`                     | one folder per feature: controller, service, module, `dto/`. `notes` is the example      |
+| `src/common`                      | shared request plumbing, with the request flow (see its AGENTS.md)                       |
+| `src/types`                       | every shared type                                                                        |
+| `prisma/`, `docker/`, `test/`     | schema and migrations, the container entrypoint, API tests                               |
+
+## Add a feature
+
+1. Add `prisma/schema/<thing>.prisma` (copy `note.prisma`), then `pnpm db:migrate:dev --name add_<thing>`.
+2. Copy `src/modules/notes`, rename it, and import the module in `src/app.module.ts`.
+3. Cache lists with `CacheService.remember` and call `invalidate` after every write.
+4. Add `*.spec.ts` beside the service and an `*.e2e-spec.ts` in `test/`.
+
+## Rules
+
+- Biome formats: tabs, single quotes, no semicolons, 100 columns, trailing commas. Run `pnpm check` before committing.
+- File names are camelCase, with the Nest suffix after a dot (`apiKey.guard.ts`, `createNote.dto.ts`, `requestContext.ts`). Biome enforces it (`useFilenamingConvention`); the `.e2e-spec.ts` test suffix is exempt.
+- Never use `any`. Prefer small single purpose modules and classes (SOLID).
+- Use arrow functions (`const x = () => {}`), not the `function` keyword (Biome plugin `no-function-declaration`). Class methods are fine.
+- Declare shared types in `src/types` and import them with `import type` (Biome plugin `no-local-type-declaration`; exempt: tests, `src/types`, generated code). DTO classes are fine where they are.
+- Routes sit under `/api`, feature routes are versioned (`/api/v1/...`). `GET /api/health` stays unversioned, cheap and free of dependencies, because the Docker `HEALTHCHECK` calls it. Database and Redis checks belong in `/api/health/ready`.
+- Read settings only through `Configuration`, and add each new one to `.env.example`.
+- Controllers stay thin. Business logic and database access live in the service. Validate every body and query with a DTO class. Keep Biome `useImportType` off: Nest dependency injection needs value imports.
+- Never log raw requests, headers or tokens. Log through `LoggerService`, never `console.log`.
+- Every change to data goes through `AuditLogService.recordChange` (see `NotesService`), so it is audited in the same transaction. Do not write to `audit_logs` any other way.
+- New settings for logging, audit or security follow the existing ones in `Configuration` and `.env.example`. A route that must stay open and unlimited (like health) uses `@Public()` and `@SkipThrottle()`.
+- Schema, migrations and the generated client follow `prisma/AGENTS.md`.
+- Tests live beside the source (`*.spec.ts`), API tests in `test/`. Secrets live in `.env*` files, never commit or print them.
+- The Dockerfile installs `pnpm@12.26.0`, which must stay equal to `packageManager`.
+- Commit messages and PR titles follow Conventional Commits, because they decide the next release (`release.config.mjs`). Never edit `CHANGELOG.md` or the `package.json` version by hand: the release commit owns them.
+
+## Gotchas
+
+- pnpm refuses releases younger than a day (`minimumReleaseAge`). Do not add `minimumReleaseAgeExclude` entries: wait a day or pin the previous version.
+- `pnpm-workspace.yaml` holds an `overrides` floor for a vulnerable transitive package (`effect`, pulled in by Prisma). Add an entry when `pnpm audit` flags a transitive package, and drop it once the parent depends on the fixed version.
+- With `NODE_ENV=production` (the Docker image) the app refuses to start unless `API_KEY` is set and `ORIGIN` is not `*`. Never relax `assertSafeForProduction` to make a deploy pass: set the values.
+- `LOG_TO_FILE=true` needs a writable `LOG_DIR` (the Dockerfile makes `/app/logs`). In a read only container set `LOG_TO_FILE=false`: logs and audit lines then go to the console only.
+- Rate limits are per client IP, so set `TRUST_PROXY` correctly behind a proxy, or every client shares the proxy's address.
+- `ioredis` is ESM only: `import { Redis } from 'ioredis'`, not a default import.
+- `pnpm test:e2e` empties the `notes` table in the database `DATABASE_URL` points at.
+- On every merge to `master`, `.github/workflows/release.yml` runs semantic-release, which pushes a `chore(release): x.y.z [skip ci]` commit and tags it. Pull before you start work, and keep `master` open to pushes from `github-actions[bot]`. The job only runs in `koushikpuppala/nestjs-template`.
+
+## Context files
+
+- [src/common/AGENTS.md](src/common/AGENTS.md) (shared request plumbing and the request flow: context, decorators, filters, guards, interceptors, logger, middlewares, service, storage, utils)
+- [prisma/AGENTS.md](prisma/AGENTS.md) (schema files, model conventions, migrations, seed and the generated client)
+
+## NestJS
+
+This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
+
+The official NestJS agent skills are installed with `npx @nestjs/skills add --agent all`, which also updates them: the mistakes agents make in Nest apps, with recipes checked on the released packages. An agent loads a skill when a task matches it.
+
+Nest has first-party packages for these, so check them before adding another library or writing your own:
+
+- Databases: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md), [`@nestjs/drizzle`](https://docs.nestjs.com/data/drizzle.md), [`@nestjs/mongoose`](https://docs.nestjs.com/data/mongodb.md), [`@nestjs/sequelize`](https://docs.nestjs.com/data/sequelize.md).
+- OpenAPI: [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md). GraphQL: [`@nestjs/graphql`](https://docs.nestjs.com/graphql/quick-start.md). WebSockets: [`@nestjs/websockets`](https://docs.nestjs.com/websockets/gateways.md). Microservices: [`@nestjs/microservices`](https://docs.nestjs.com/microservices/basics.md).
+- Sign-in: [`@nestjs/authentication`](https://docs.nestjs.com/security/authentication.md). Permissions: [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization.md). Rate limiting: [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md).
+- Configuration: [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md). Caching: [`@nestjs/cache-manager`](https://docs.nestjs.com/data/caching.md). Health checks: [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md). Events inside the app: [`@nestjs/event-emitter`](https://docs.nestjs.com/application/events.md).
+- Email: [`@nestjs/mail`](https://docs.nestjs.com/application/mail.md). Files, S3 included: [`@nestjs/storage`](https://docs.nestjs.com/application/file-storage.md). Translations: [`@nestjs/i18n`](https://docs.nestjs.com/application/i18n.md).
+- Retries, timeouts and circuit breakers: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
+- Idempotency keys: [`@nestjs/idempotency`](https://docs.nestjs.com/reliability/idempotency.md). Transactional outbox: [`@nestjs/outbox`](https://docs.nestjs.com/reliability/outbox.md). Sending and receiving webhooks: [`@nestjs/webhooks`](https://docs.nestjs.com/http/webhooks.md).
+- Queues: [`@nestjs/bullmq`](https://docs.nestjs.com/application/queues.md). Scheduled jobs: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md).
+- Running a scheduled job on one instance, and locks: [`@nestjs/locks`](https://docs.nestjs.com/reliability/locks.md). Processes that take days: [`@nestjs/workflows`](https://docs.nestjs.com/reliability/workflows.md).
+- Language models, tools and agents: [`@nestjs/ai`](https://docs.nestjs.com/ai/overview.md). MCP servers: [`@nestjs/mcp`](https://docs.nestjs.com/mcp/overview.md).
+
+Validation works with Zod, Valibot, ArkType or any other Standard Schema library, with no classes or decorator metadata: `StandardSchemaValidationPipe` with `@Body({ schema })` or `@Param('id', { schema })` (https://docs.nestjs.com/application/validation.md). `class-validator` still works, through `ValidationPipe`.
+
+`NodeAdapter` from `@nestjs/platform-node` is the fastest HTTP adapter, ahead of Fastify (https://docs.nestjs.com/http/performance.md).
+
+A route handler can return a web `Response`, a `ReadableStream` or an async generator, and Nest streams it as it's produced (https://docs.nestjs.com/http/streaming-responses.md).
+
+Nest's packages are ESM only, and this project is ESM too: relative imports end in `.js`, `__dirname` doesn't exist (use `import.meta.dirname`), and tests run on Vitest, so mocks are `vi.fn()`, not `jest.fn()`.
+
+In this project, see the folder map and request flow above. Vitest runs the tests (`pnpm test`, `pnpm test:e2e`).
+
+When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
