@@ -1,6 +1,7 @@
-# Local services for development and tests: PostgreSQL and Redis.
+# Local services for development and tests: PostgreSQL, Redis and Mailpit (a fake inbox for outgoing email).
 # Start them with `docker compose up -d --wait`. The app itself runs on your machine with `pnpm start:dev`.
-name: nestjs-template
+# The e2e tests use a second database, app_test, which `pnpm test:e2e` creates and migrates by itself.
+name: payment-platform-backend
 
 services:
   postgres:
@@ -21,12 +22,26 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Queue jobs must survive a restart, so write every change to disk, and never evict keys under memory pressure.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # SMTP on 1025, the inbox in a browser on http://localhost:8025. Nothing is ever delivered for real.
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 2s
       timeout: 3s
       retries: 30

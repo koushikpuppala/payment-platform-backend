@@ -1,6 +1,8 @@
 import request from 'supertest'
 import { DatabaseService } from '../src/database/database.service.js'
 import { createApp } from './app.js'
+import { resetDatabase } from './resetDatabase.js'
+import { ProbeService } from './probe/probe.service.js'
 import { useEnv } from './env.js'
 
 type AuditRow = {
@@ -21,12 +23,13 @@ const startApp = async (env: Record<string, string | undefined>) => {
 	const app = await createApp()
 	const db = app.get(DatabaseService)
 
-	await db.auditLog.deleteMany()
-	await db.note.deleteMany()
+	await resetDatabase(db)
+	app.get(ProbeService).reset()
 
 	return {
 		app,
 		db,
+		probes: app.get(ProbeService),
 		http: () => request(app.getHttpServer()),
 		stop: async () => {
 			settings.restore()
@@ -45,15 +48,15 @@ describe('Audit log, switched on (e2e)', () => {
 	afterAll(() => ctx.stop())
 
 	it('records create, update and delete with the data before and after', async () => {
-		const created = await ctx.http().post('/api/v1/notes').send({ title: 'First' }).expect(201)
+		const created = await ctx.http().post('/api/v1/probe').send({ title: 'First' }).expect(201)
 		const id: string = created.body.result.id
 
-		await ctx.http().patch(`/api/v1/notes/${id}`).send({ title: 'Renamed' }).expect(200)
-		await ctx.http().delete(`/api/v1/notes/${id}`).expect(200)
+		await ctx.http().patch(`/api/v1/probe/${id}`).send({ title: 'Renamed' }).expect(200)
+		await ctx.http().delete(`/api/v1/probe/${id}`).expect(200)
 
 		const { body } = await ctx
 			.http()
-			.get(`/api/v1/audit-logs?entity=note&entityId=${id}`)
+			.get(`/api/v1/audit-logs?entity=probe&entityId=${id}`)
 			.expect(200)
 		const rows: AuditRow[] = body.result.slice().reverse()
 
@@ -71,7 +74,7 @@ describe('Audit log, switched on (e2e)', () => {
 	it('filters by action and pages the results', async () => {
 		await ctx.db.auditLog.deleteMany()
 		for (const title of ['a', 'b'])
-			await ctx.http().post('/api/v1/notes').send({ title }).expect(201)
+			await ctx.http().post('/api/v1/probe').send({ title }).expect(201)
 
 		const creates = await ctx.http().get('/api/v1/audit-logs?action=CREATE&limit=1').expect(200)
 
@@ -88,7 +91,7 @@ describe('Audit log, switched on (e2e)', () => {
 		await ctx.db.auditLog.deleteMany()
 		await ctx
 			.http()
-			.patch('/api/v1/notes/00000000-0000-4000-8000-000000000000')
+			.patch('/api/v1/probe/00000000-0000-4000-8000-000000000000')
 			.send({ title: 'x' })
 			.expect(404)
 
@@ -103,7 +106,7 @@ describe('Audit log, who made the change (e2e)', () => {
 		try {
 			await ctx
 				.http()
-				.post('/api/v1/notes')
+				.post('/api/v1/probe')
 				.set('x-api-key', 'secret-key')
 				.send({ title: 'Keyed' })
 				.expect(201)
@@ -120,9 +123,9 @@ describe('Audit log, switched off (e2e)', () => {
 		const ctx = await startApp({ AUDIT_LOG_ENABLED: 'false' })
 
 		try {
-			await ctx.http().post('/api/v1/notes').send({ title: 'Quiet' }).expect(201)
+			await ctx.http().post('/api/v1/probe').send({ title: 'Quiet' }).expect(201)
 
-			expect(await ctx.db.note.count()).toBe(1)
+			expect(ctx.probes.count()).toBe(1)
 			expect(await ctx.db.auditLog.count()).toBe(0)
 		} finally {
 			await ctx.stop()

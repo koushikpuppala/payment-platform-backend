@@ -28,7 +28,10 @@
 			"!coverage",
 			"!src/generated",
 			"!storage",
-			"!CHANGELOG.md"
+			"!CHANGELOG.md",
+			"!.claude/skills",
+			"!skills-lock.json",
+			"!docs"
 		]
 	},
 	"formatter": {

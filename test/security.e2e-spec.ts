@@ -28,9 +28,9 @@ describe('Rate limiting (e2e)', () => {
 		})
 
 		try {
-			for (let i = 0; i < 3; i++) await ctx.http().get('/api/v1/notes').expect(200)
+			for (let i = 0; i < 3; i++) await ctx.http().get('/api/v1/probe').expect(200)
 
-			const blocked = await ctx.http().get('/api/v1/notes').expect(429)
+			const blocked = await ctx.http().get('/api/v1/probe').expect(429)
 
 			expect(blocked.body).toMatchObject({ error: true, statusCode: 429 })
 			expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0)
@@ -47,10 +47,10 @@ describe('Rate limiting (e2e)', () => {
 		})
 
 		try {
-			await ctx.http().post('/api/v1/notes').send({ title: 'one' }).expect(201)
-			await ctx.http().post('/api/v1/notes').send({ title: 'two' }).expect(201)
-			await ctx.http().post('/api/v1/notes').send({ title: 'three' }).expect(429)
-			await ctx.http().get('/api/v1/notes').expect(200)
+			await ctx.http().post('/api/v1/probe').send({ title: 'one' }).expect(201)
+			await ctx.http().post('/api/v1/probe').send({ title: 'two' }).expect(201)
+			await ctx.http().post('/api/v1/probe').send({ title: 'three' }).expect(429)
+			await ctx.http().get('/api/v1/probe').expect(200)
 		} finally {
 			await ctx.stop()
 		}
@@ -76,9 +76,9 @@ describe('Rate limiting (e2e)', () => {
 
 		try {
 			for (let i = 0; i < 3; i++)
-				await ctx.http().get('/api/v1/notes').set('x-api-key', `guess-${i}`).expect(401)
+				await ctx.http().get('/api/v1/probe').set('x-api-key', `guess-${i}`).expect(401)
 
-			await ctx.http().get('/api/v1/notes').set('x-api-key', 'guess-3').expect(429)
+			await ctx.http().get('/api/v1/probe').set('x-api-key', 'guess-3').expect(429)
 		} finally {
 			await ctx.stop()
 		}
@@ -88,7 +88,7 @@ describe('Rate limiting (e2e)', () => {
 		const ctx = await startApp({ THROTTLE_ENABLED: 'false', THROTTLE_LIMIT: '1' })
 
 		try {
-			for (let i = 0; i < 4; i++) await ctx.http().get('/api/v1/notes').expect(200)
+			for (let i = 0; i < 4; i++) await ctx.http().get('/api/v1/probe').expect(200)
 		} finally {
 			await ctx.stop()
 		}
@@ -118,7 +118,7 @@ describe('Headers, limits and CORS (e2e)', () => {
 	it('refuses a body over the size limit with a JSON 413', async () => {
 		const { body } = await ctx
 			.http()
-			.post('/api/v1/notes')
+			.post('/api/v1/probe')
 			.send({ title: 'big', content: 'x'.repeat(150_000) })
 			.expect(413)
 
@@ -128,7 +128,7 @@ describe('Headers, limits and CORS (e2e)', () => {
 	it('answers broken JSON with a JSON 400, not an HTML page', async () => {
 		const { body, headers } = await ctx
 			.http()
-			.post('/api/v1/notes')
+			.post('/api/v1/probe')
 			.set('content-type', 'application/json')
 			.send('{"title": ')
 			.expect(400)
@@ -138,18 +138,18 @@ describe('Headers, limits and CORS (e2e)', () => {
 	})
 
 	it('does not turn nested query strings into objects', async () => {
-		await ctx.http().get('/api/v1/notes?page[a]=1').expect(400)
+		await ctx.http().get('/api/v1/probe?page[a]=1').expect(400)
 	})
 
 	it('lets only the listed origin call the API from a browser', async () => {
 		const allowed = await ctx
 			.http()
-			.options('/api/v1/notes')
+			.options('/api/v1/probe')
 			.set('origin', 'http://allowed.test')
 			.set('access-control-request-method', 'GET')
 		const other = await ctx
 			.http()
-			.options('/api/v1/notes')
+			.options('/api/v1/probe')
 			.set('origin', 'http://evil.test')
 			.set('access-control-request-method', 'GET')
 

@@ -1,7 +1,7 @@
 {
-	"name": "nestjs-template",
+	"name": "payment-platform-backend",
 	"version": "1.1.0",
-	"description": "A basic NestJS API template with Biome, Vitest, a health endpoint and a Dockerfile.",
+	"description": "Payment handling platform API: invoices, payments through Stripe, Razorpay and Cashfree, webhooks, reconciliation and refunds.",
 	"author": "Koushikpuppala <support@koushikpuppala.com> (https://koushikpuppala.com)",
 	"private": true,
 	"license": "MIT",
@@ -24,7 +24,6 @@
 		"db:generate": "prisma generate",
 		"db:migrate:dev": "prisma migrate dev",
 		"db:migrate:deploy": "prisma migrate deploy",
-		"db:seed": "tsx prisma/seed.ts",
 		"db:studio": "prisma studio",
 		"db:format": "prisma format"
 	},
@@ -68,8 +67,8 @@
 		"vite": "~8.4.1",
 		"vitest": "~5.1.2"
 	},
-	"repository": "https://github.com/koushikpuppala/nestjs-template.git",
-	"bugs": "https://github.com/koushikpuppala/nestjs-template/issues",
+	"repository": "https://github.com/koushikpuppala/payment-platform-backend.git",
+	"bugs": "https://github.com/koushikpuppala/payment-platform-backend/issues",
 	"homepage": "https://koushikpuppala.com",
 	"packageManager": "pnpm@12.26.0"
 }

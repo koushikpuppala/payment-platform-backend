@@ -30,7 +30,8 @@ RUN pnpm prune --prod --ignore-scripts
 FROM base AS runner
 
 ENV NODE_ENV=production \
-  PORT=8080
+  PORT=8080 \
+  TZ=UTC
 
 # Create the non-root user the app runs as
 RUN addgroup --system --gid 1001 app && adduser --system --uid 1001 app --ingroup app

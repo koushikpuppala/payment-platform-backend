@@ -18,11 +18,11 @@ describe('API key (e2e)', () => {
 	})
 
 	it('rejects a protected route without the key', async () => {
-		await request(app.getHttpServer()).get('/api/v1/notes').expect(401)
+		await request(app.getHttpServer()).get('/api/v1/probe').expect(401)
 	})
 
 	it('accepts the key', async () => {
-		await request(app.getHttpServer()).get('/api/v1/notes').set('x-api-key', 'test-key').expect(200)
+		await request(app.getHttpServer()).get('/api/v1/probe').set('x-api-key', 'test-key').expect(200)
 	})
 
 	it('keeps health open', async () => {

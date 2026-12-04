@@ -17,7 +17,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
-| 1 | Stack, repos and architecture | Foundation | planned |
+| 1 | Stack, repos and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | planned |
 | 3 | Payment data model | Foundation | planned |
 | 4 | API contract and conventions | Foundation | planned |
@@ -46,10 +46,14 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## Foundations
 
-### 1. Stack, repos and architecture · needs a decision
+### 1. Stack, repos and architecture · done
 Create both repos from the templates and decide what the templates do not settle, so every slice builds on real structure. Open items: keep Vitest and Supertest (the templates use Vitest, your brief says Jest), how the browser session works with the server only frontend (the template never lets the browser call the backend), how raw webhook bodies are read, money representation, local email delivery, and the queue, outbox and idempotency approach. Backend and frontend.
 **Done when:** the decisions are recorded in a spec, both repos exist, boot locally, pass build and health checks, and the frontend reaches the backend.
-- [ ] Decide the stack (spec): `/architect stack, repos and architecture`
+- [x] Decide the stack (spec): `/architect stack, repos and architecture`
+- [x] Scaffold from the decision: `/develop stack, repos and architecture`
+- [x] Verify it: `/check verify stack, repos and architecture`
+- [ ] Test it: `/test stack, repos and architecture`
+Spec [0001](../specs/0001-payment-platform-stack/index.md) · code in `./`
 
 ### 2. Coding standards and tooling
 Capture conventions from the real scaffolded repos and adapt the template tooling: CI needs a format check and a type check that includes spec files, plus the new `AGENTS.md` rules for payments. Backend and frontend.

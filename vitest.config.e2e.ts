@@ -1,5 +1,8 @@
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { testDatabaseUrl } from './test/testDatabase.js'
+
+const loaded = { ...loadEnv('test', process.cwd(), ''), ...process.env }
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
@@ -7,9 +10,14 @@ export default defineConfig({
 		globals: true,
 		root: './',
 		include: ['**/*.e2e-spec.ts'],
-		// Reads .env (and the real environment) so the tests use the same database as `pnpm start:dev`.
+		// Creates the test database and applies the migrations to it, once, before the first test file.
+		globalSetup: ['./test/globalSetup.ts'],
+		// Reads .env (and the real environment), but points DATABASE_URL at the separate test database (app_test),
+		// because the tests empty their tables.
 		env: {
 			...loadEnv('test', process.cwd(), ''),
+			DATABASE_URL: testDatabaseUrl(loaded),
+			TZ: 'UTC',
 			// Quiet and predictable: no log files, no API key, audit log on. Rate limiting is off here so the
 			// tests do not trip over each other; test/security.e2e-spec.ts turns it on for its own tests.
 			LOG_LEVEL: 'error',
