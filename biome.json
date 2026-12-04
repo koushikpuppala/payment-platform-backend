@@ -54,6 +54,22 @@
 				"noNamespaceImport": "error"
 			},
 			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"stripe": "Gateway SDKs are imported only inside src/modules/gateways/adapters/<provider>/ (spec 0001, rule 3).",
+							"razorpay": "Gateway SDKs are imported only inside src/modules/gateways/adapters/<provider>/ (spec 0001, rule 3).",
+							"cashfree-pg": "Gateway SDKs are imported only inside src/modules/gateways/adapters/<provider>/ (spec 0001, rule 3)."
+						},
+						"patterns": [
+							{
+								"group": ["stripe/**", "razorpay/**", "cashfree-pg/**"],
+								"message": "Gateway SDKs are imported only inside src/modules/gateways/adapters/<provider>/ (spec 0001, rule 3)."
+							}
+						]
+					}
+				},
 				"useImportType": "off",
 				"useFilenamingConvention": {
 					"level": "error",
@@ -85,6 +101,16 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": ["src/modules/gateways/adapters/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": "off"
+					}
+				}
+			}
+		},
 		{
 			"includes": ["**/*.e2e-spec.ts"],
 			"linter": {

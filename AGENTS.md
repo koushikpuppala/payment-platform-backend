@@ -1,13 +1,20 @@
-# NestJS Template
+# Payment Platform Backend
+
+The NestJS API of the payment handling platform: one modular monolith that owns sign in, permissions, invoices, payments, gateway routing, webhooks and refunds. The Next.js server in `payment-platform-frontend` is its only client. Decisions live in [spec 0001](docs/specs/0001-payment-platform-stack/index.md), the plan in [docs/scope/scope.md](docs/scope/scope.md).
+
+## Build approach
+
+**Tracer Bullet**: prove one real invoice payment through every layer first, then thicken one segment at a time.
 
 ## Stack
 
-- **Runtime**: TypeScript 6 (the Nest CLI does not support 7 yet), Node pinned in the Dockerfile
+- **Runtime**: TypeScript 6 (the Nest CLI does not support 7 yet), Node pinned in the Dockerfile, `TZ=UTC`
 - **Framework**: NestJS 12 on Express, ESM only (relative imports end in `.js`)
 - **Data**: PostgreSQL 17 through Prisma 7, Redis through `ioredis` (the cache fails open)
+- **Planned by spec 0001**: BullMQ for queues, `nodemailer` with Mailpit (AWS SES in a demo), Argon2id passwords, and the `stripe`, `razorpay` and `cashfree-pg` SDKs only inside the gateway adapters. Money is `bigint` minor units plus a currency
 - **Validation**: `class-validator` through a global `ValidationPipe`
 - **Logging**: Winston, always on (console, plus daily rotating files unless `LOG_TO_FILE=false`). Audit log in `audit_logs` and an audit file, `AUDIT_LOG_ENABLED` turns it on or off. Sentry is optional (`ENABLE_SENTRY`)
-- **Security**: Helmet, rate limiting (`@nestjs/throttler`), body size limit, strict CORS, API key guard, production safety checks
+- **Security**: Helmet, rate limiting (`@nestjs/throttler`), body size limit, strict CORS, API key guard (the Next to backend service credential, user sign in is added beside it), production safety checks
 - **Tooling**: Biome, Vitest and Supertest, Docker Compose for local services
 - **Package manager**: pnpm 12, `savePrefix: '~'` in `pnpm-workspace.yaml`, `packageManager` pinned in `package.json`
 
@@ -16,20 +23,21 @@
 ```bash
 pnpm install
 cp .env.example .env                  # first time only
-docker compose up -d --wait           # local PostgreSQL and Redis
+docker compose up -d --wait           # local PostgreSQL, Redis and Mailpit (inbox on :8025)
 pnpm db:generate                      # build the Prisma client: after install and after schema edits
 pnpm db:migrate:dev --name <change>   # create and apply a migration
 pnpm start:dev                        # watch mode on PORT (8080 by default)
 pnpm build
 pnpm test                             # unit tests, *.spec.ts beside the code
-pnpm test:e2e                         # test/*.e2e-spec.ts, needs the services and migrations
+pnpm test:e2e                         # test/*.e2e-spec.ts, needs the services and migrations, runs on the app_test database
 pnpm check                            # biome check (lint and format)
+pnpm typecheck                        # tsc --noEmit over src, specs and tests
 
 # Docker image (listens on 8080, applies migrations on start)
-docker build -t nestjs-template . && docker run -p 8080:8080 -e API_KEY=... -e ORIGIN=... -e DATABASE_URL=... -e REDIS_URL=... nestjs-template
+docker build -t payment-platform-backend . && docker run -p 8080:8080 -e API_KEY=... -e ORIGIN=... -e DATABASE_URL=... -e REDIS_URL=... payment-platform-backend
 ```
 
-CI runs lint, build, unit and API tests, a Docker build, a dependency audit and a secret scan on every pull request. PR titles follow Conventional Commits.
+CI runs the Biome check, the type check, build, unit and API tests, a Docker build, a dependency audit and a secret scan on every pull request. PR titles follow Conventional Commits.
 
 ## Folder map
 
@@ -38,16 +46,16 @@ CI runs lint, build, unit and API tests, a Docker build, a dependency audit and 
 | `src/main.ts`, `src/bootstrap.ts` | start the app, and `configureApp` (everything a request passes through, shared with e2e) |
 | `src/config`                      | `Configuration`: every environment setting, typed                                        |
 | `src/database`, `src/redis`       | the Prisma client as a provider, the Redis client and `CacheService`                     |
-| `src/modules`                     | one folder per feature: controller, service, module, `dto/`. `notes` is the example      |
+| `src/modules`                     | one folder per feature: controller, service, module, `dto/`. `auditLog` is the example   |
 | `src/common`                      | shared request plumbing, with the request flow (see its AGENTS.md)                       |
 | `src/types`                       | every shared type                                                                        |
 | `prisma/`, `docker/`, `test/`     | schema and migrations, the container entrypoint, API tests                               |
 
 ## Add a feature
 
-1. Add `prisma/schema/<thing>.prisma` (copy `note.prisma`), then `pnpm db:migrate:dev --name add_<thing>`.
-2. Copy `src/modules/notes`, rename it, and import the module in `src/app.module.ts`.
-3. Cache lists with `CacheService.remember` and call `invalidate` after every write.
+1. Add `prisma/schema/<thing>.prisma` (copy `auditLog.prisma`), then `pnpm db:migrate:dev --name add_<thing>`.
+2. Add `src/modules/<thing>` (controller, service, module, `dto/`, shaped like `src/modules/auditLog`) and import the module in `src/app.module.ts`.
+3. Cache lists with `CacheService.remember` and call `invalidate` after every write. Never cache payment, attempt or invoice balance reads (spec 0001, rule 14).
 4. Add `*.spec.ts` beside the service and an `*.e2e-spec.ts` in `test/`.
 
 ## Rules
@@ -61,7 +69,11 @@ CI runs lint, build, unit and API tests, a Docker build, a dependency audit and 
 - Read settings only through `Configuration`, and add each new one to `.env.example`.
 - Controllers stay thin. Business logic and database access live in the service. Validate every body and query with a DTO class. Keep Biome `useImportType` off: Nest dependency injection needs value imports.
 - Never log raw requests, headers or tokens. Log through `LoggerService`, never `console.log`.
-- Every change to data goes through `AuditLogService.recordChange` (see `NotesService`), so it is audited in the same transaction. Do not write to `audit_logs` any other way.
+- Every change to data goes through `AuditLogService`, so it is audited in the same transaction. Do not write to `audit_logs` any other way. Spec 0001 (rule 11) adds a call that writes one or many audit rows inside the caller's transaction, for security and payment events. Use that call rather than a direct write.
+- Money is a `bigint` in minor units (paise, cents) with a currency code (INR or USD). Never use floating point on money. The API sends plain integers through one `toMoney()` mapper, and JSON columns, queue data, logs and audit rows hold money as a decimal string.
+- Services open their own `db.$transaction`, lock the invoice row (`SELECT ... FOR UPDATE`) before any allocation, and make no network, Redis or email call inside a transaction. Use the outbox for side effects.
+- Gateway SDKs (`stripe`, `razorpay`, `cashfree-pg`) are imported only inside `src/modules/gateways/adapters/<provider>/`. Biome's `noRestrictedImports` enforces it, with an override for that folder in `biome.json`. Gateway keys live in environment variables, never in the database or an API response.
+- Tests never call a real gateway. Use the fake adapters, and sign webhook test payloads with the real algorithm and a test secret.
 - New settings for logging, audit or security follow the existing ones in `Configuration` and `.env.example`. A route that must stay open and unlimited (like health) uses `@Public()` and `@SkipThrottle()`.
 - Schema, migrations and the generated client follow `prisma/AGENTS.md`.
 - Tests live beside the source (`*.spec.ts`), API tests in `test/`. Secrets live in `.env*` files, never commit or print them.
@@ -76,8 +88,20 @@ CI runs lint, build, unit and API tests, a Docker build, a dependency audit and 
 - `LOG_TO_FILE=true` needs a writable `LOG_DIR` (the Dockerfile makes `/app/logs`). In a read only container set `LOG_TO_FILE=false`: logs and audit lines then go to the console only.
 - Rate limits are per client IP, so set `TRUST_PROXY` correctly behind a proxy, or every client shares the proxy's address.
 - `ioredis` is ESM only: `import { Redis } from 'ioredis'`, not a default import.
-- `pnpm test:e2e` empties the `notes` table in the database `DATABASE_URL` points at.
-- On every merge to `master`, `.github/workflows/release.yml` runs semantic-release, which pushes a `chore(release): x.y.z [skip ci]` commit and tags it. Pull before you start work, and keep `master` open to pushes from `github-actions[bot]`. The job only runs in `koushikpuppala/nestjs-template`.
+- `pnpm test:e2e` runs on a separate `app_test` database (`test/testDatabase.ts`) and empties its tables, so it never touches the development data.
+- `.github/workflows/release.yml` only runs in `koushikpuppala/nestjs-template`, so no release is cut from this repo. Keep the Conventional Commit format anyway, and do not edit `CHANGELOG.md` or the version by hand.
+
+## Agent skills
+
+- [stripe-best-practices](.claude/skills/stripe-best-practices/): `stripe/ai`, Stripe API choice, webhooks and key handling (load for the Stripe adapter)
+- [prisma-client-api](.claude/skills/prisma-client-api/): `prisma/skills`, Prisma Client queries, filters and `$transaction`
+- [prisma-cli](.claude/skills/prisma-cli/): `prisma/skills`, Prisma 7 CLI, migrations and generate
+- [prisma-upgrade-v7](.claude/skills/prisma-upgrade-v7/): `prisma/skills`, Prisma 7 driver adapter and generator changes
+- [amazon-ses](.claude/skills/amazon-ses/): `aws/agent-toolkit-for-aws`, SES sending setup (load for the email module)
+
+## Specs
+
+Stored in `docs/specs/NNNN-title/index.md`, with the reasoning in `rationale.md`. The feature plan is `docs/scope/scope.md`.
 
 ## Context files
 

@@ -18,7 +18,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
 | 1 | Stack, repos and architecture | Foundation | done |
-| 2 | Coding standards and tooling | Foundation | planned |
+| 2 | Coding standards and tooling | Foundation | done |
 | 3 | Payment data model | Foundation | planned |
 | 4 | API contract and conventions | Foundation | planned |
 | 5 | Design system and UI foundation | Foundation | planned |
@@ -55,10 +55,10 @@ Create both repos from the templates and decide what the templates do not settle
 - [ ] Test it: `/test stack, repos and architecture`
 Spec [0001](../specs/0001-payment-platform-stack/index.md) · code in `./`
 
-### 2. Coding standards and tooling
+### 2. Coding standards and tooling · done
 Capture conventions from the real scaffolded repos and adapt the template tooling: CI needs a format check and a type check that includes spec files, plus the new `AGENTS.md` rules for payments. Backend and frontend.
 **Done when:** each repo's `AGENTS.md` reflects the real stack, and lint, format and type check run clean in CI.
-- [ ] Capture conventions and tooling choices: `/audit`
+- [x] Capture conventions and tooling choices: `/audit`, then `/develop tooling`
 
 ### 3. Payment data model · needs a decision · GA
 All the required entities with their constraints: users, roles, permissions, role permissions, branches, user branches, sessions, reset and verification tokens, customers, invoices, invoice items, service references, payments, payment attempts, payment events, allocations, refunds, gateway config, gateway health, outbox events and audit logs. Money in minor units. Backend.

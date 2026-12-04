@@ -38,7 +38,7 @@ jobs:
           if [ -n "$CODE" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
 
   unit:
-    name: Lint, build and unit tests
+    name: Lint, types, build and unit tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -61,8 +61,11 @@ jobs:
       - name: Generate Prisma client
         run: pnpm db:generate
 
-      - name: Lint
-        run: pnpm lint
+      - name: Lint and format check
+        run: pnpm check
+
+      - name: Type check (source, specs and tests)
+        run: pnpm typecheck
 
       - name: Build
         run: pnpm build
