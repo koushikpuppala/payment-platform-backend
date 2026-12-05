@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common'
 import { requestContextStorage } from '../../common/context/requestContext.js'
 import { LoggerService } from '../../common/logger/logger.service.js'
 import { PaginationService } from '../../common/service/pagination.service.js'
+import { toOrderBy } from '../../common/utils/sort.js'
 import { Configuration } from '../../config/configuration.js'
 import { DatabaseService } from '../../database/database.service.js'
-import type { AuditLog, Prisma } from '../../generated/prisma/client.js'
+import type { Prisma } from '../../generated/prisma/client.js'
 import type { Paginated } from '../../types/api.js'
 import type { AuditEntry } from '../../types/audit.js'
 import type { AuditLogLine } from '../../types/logger.js'
+import { toAuditLogDto } from './auditLog.mapper.js'
+import type { AuditLogDto } from './dto/auditLog.dto.js'
 import type { QueryAuditLogDto } from './dto/queryAuditLog.dto.js'
 
 // Dates and the like become plain JSON, which is what the Json columns hold.
@@ -54,27 +57,35 @@ export class AuditLogService {
 		return result
 	}
 
-	/** One page of audit entries, newest first, optionally filtered. */
-	async list(query: QueryAuditLogDto): Promise<Paginated<AuditLog>> {
+	/** One page of audit entries, newest first unless `sort` says otherwise, optionally filtered. */
+	async list(query: QueryAuditLogDto): Promise<Paginated<AuditLogDto>> {
 		const window = this.pagination.resolve(query)
 		const where: Prisma.AuditLogWhereInput = {
 			entity: query.entity,
 			entityId: query.entityId,
 			action: query.action,
 			requestId: query.requestId,
+			// `from` is inclusive and `to` is exclusive.
+			createdAt:
+				query.from || query.to
+					? {
+							gte: query.from ? new Date(query.from) : undefined,
+							lt: query.to ? new Date(query.to) : undefined,
+						}
+					: undefined,
 		}
 
-		const [data, total] = await this.db.$transaction([
+		const [rows, total] = await this.db.$transaction([
 			this.db.auditLog.findMany({
 				where,
-				orderBy: { createdAt: 'desc' },
+				orderBy: toOrderBy(query.sort, '-createdAt'),
 				skip: window.skip,
 				take: window.take,
 			}),
 			this.db.auditLog.count({ where }),
 		])
 
-		return this.pagination.build(data, total, window)
+		return this.pagination.build(rows.map(toAuditLogDto), total, window)
 	}
 
 	private rowFor(entry: AuditEntry): Prisma.AuditLogUncheckedCreateInput {

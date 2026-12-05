@@ -1,9 +1,11 @@
-import { type INestApplication, ValidationPipe, VersioningType } from '@nestjs/common'
+import { type INestApplication, VersioningType } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import helmet from 'helmet'
 import { bodyParserErrorHandler } from './common/middlewares/bodyParserError.middleware.js'
 import { RequestContextMiddleware } from './common/middlewares/requestContext.middleware.js'
 import { RequestIdMiddleware } from './common/middlewares/requestId.middleware.js'
+import { byPath, mountApiDocs } from './common/openapi/mountApiDocs.js'
+import { createValidationPipe } from './common/pipes/validation.pipe.js'
 import { Configuration } from './config/configuration.js'
 
 /**
@@ -28,24 +30,34 @@ export const configureApp = (app: INestApplication): INestApplication => {
 	;(app as NestExpressApplication).useBodyParser('json', { limit: config.bodyLimit })
 	app.use(bodyParserErrorHandler)
 
-	// This API only returns JSON, so every response gets a policy that allows nothing else to load.
-	app.use(
+	// The shared helmet settings. Only the Content Security Policy differs between the API and its docs page.
+	const policy = (directives: Record<string, string[]>) =>
 		helmet({
-			contentSecurityPolicy: {
-				useDefaults: false,
-				directives: {
-					defaultSrc: ["'none'"],
-					frameAncestors: ["'none'"],
-					baseUri: ["'none'"],
-					formAction: ["'none'"],
-				},
-			},
+			contentSecurityPolicy: { useDefaults: false, directives },
 			// Browsers may call this API from the websites in ORIGIN, so other origins may read its responses.
 			crossOriginResourcePolicy: { policy: 'cross-origin' },
 			referrerPolicy: { policy: 'no-referrer' },
 			// HSTS tells browsers to use HTTPS only. Turned on in production, where HTTPS is expected.
 			hsts: config.production ? { maxAge: 31_536_000, includeSubDomains: true } : false,
-		}),
+		})
+
+	// This API only returns JSON, so every response gets a policy that allows nothing else to load. The Swagger
+	// page at /api/docs is the one exception: it needs its own scripts, styles and images.
+	app.use(
+		byPath(
+			policy({
+				defaultSrc: ["'self'"],
+				styleSrc: ["'self'", "'unsafe-inline'"],
+				imgSrc: ["'self'", 'data:'],
+				frameAncestors: ["'none'"],
+			}),
+			policy({
+				defaultSrc: ["'none'"],
+				frameAncestors: ["'none'"],
+				baseUri: ["'none'"],
+				formAction: ["'none'"],
+			}),
+		),
 	)
 
 	app.enableCors({
@@ -62,9 +74,10 @@ export const configureApp = (app: INestApplication): INestApplication => {
 	app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
 
 	// Check every request body and query against its DTO class. Unknown fields are rejected.
-	app.useGlobalPipes(
-		new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }),
-	)
+	app.useGlobalPipes(createValidationPipe())
+
+	// The Swagger page and openapi.json. Off in production unless SWAGGER_ENABLED says otherwise.
+	if (config.swaggerEnabled) mountApiDocs(app)
 
 	return app
 }

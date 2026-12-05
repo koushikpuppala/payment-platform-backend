@@ -77,9 +77,24 @@ CI runs the Biome check, the type check, build, unit and API tests, a Docker bui
 - Tests never call a real gateway. Use the fake adapters, and sign webhook test payloads with the real algorithm and a test secret.
 - New settings for logging, audit or security follow the existing ones in `Configuration` and `.env.example`. A route that must stay open and unlimited (like health) uses `@Public()` and `@SkipThrottle()`.
 - Schema, migrations and the generated client follow `prisma/AGENTS.md`.
+- The API follows the contract in [spec 0003](docs/specs/0003-api-contract-conventions/index.md): see "API conventions" below.
 - Tests live beside the source (`*.spec.ts`), API tests in `test/`. Secrets live in `.env*` files, never commit or print them.
 - The Dockerfile installs `pnpm@12.26.0`, which must stay equal to `packageManager`.
 - Commit messages and PR titles follow Conventional Commits, because they decide the next release (`release.config.mjs`). Never edit `CHANGELOG.md` or the `package.json` version by hand: the release commit owns them.
+
+## API conventions
+
+The OpenAPI document is the contract with the frontend. `openapi.json` at the root is generated from the code and committed.
+
+- **Regenerate** with `pnpm openapi:generate` after any change to a route, DTO or error code, and commit the result. CI fails when the committed file is out of date, and the contract e2e test compares it byte for byte. It needs no database or Redis. Never edit it by hand.
+- **Document every route.** Describe each DTO field with an explicit `@ApiProperty` (the Nest CLI plugin is not used), and each controller with `@ApiTags`, `@ApiEnvelope(Dto)` or `@ApiPaginatedEnvelope(Dto)` and `@ApiStandardErrors()` (`{ public, unthrottled }` for health style routes). Use `ApiUuid`, `ApiDateTime` and `ApiMoney` for ids, timestamps and money.
+- **Errors.** Throw `AppException('CODE', 'message')` for a refusal that has a code. Every code and its status live in `ERROR_CODES` (`src/common/errors/errorCodes.ts`); add a domain code there in the same pull request as the route that throws it. Never type a status next to a code.
+- **Lists.** Query DTOs extend `PageQueryDto` (or `DateRangeQueryDto`), add a `sort` checked against `withDescending([...])`, and the service uses `toOrderBy(sort, default)` so `id` is always the tie breaker. `limit` above 100 is refused with 400, never clamped. `from` is inclusive, `to` is exclusive.
+- **Money** leaves the API only as `{ amount, currency }` through `toMoney()`. **Ids** are UUID strings, **timestamps** are ISO 8601 UTC with a `Z`.
+- **Idempotency.** A route that moves money (create payment, retry with a new attempt, create refund) uses `@IdempotentRoute()` and reads the key with `@IdempotencyKey()`. The guard runs before the body is validated.
+- **Versioning.** Adding an optional response field, a route or an error code stays in `/api/v1`. Removing or renaming a field, changing a type or meaning, adding a required request field, or tightening validation on existing input needs `/api/v2`. Code that switches on `ErrorCode` keeps a `default` branch.
+- **Paired pull requests.** A contract change is a backend pull request plus a frontend pull request with the same branch name. Merge the backend first, then run `pnpm api:sync` in the frontend and merge it right after.
+- **Swagger page** at `/api/docs` (document at `/api/docs/openapi.json`) when `SWAGGER_ENABLED` is true: on outside production, off in production. It is mounted as raw Express routes, so it skips the API key and the rate limit, and gets its own relaxed Content Security Policy (see `src/bootstrap.ts`).
 
 ## Gotchas
 
@@ -99,6 +114,8 @@ CI runs the Biome check, the type check, build, unit and API tests, a Docker bui
 - [prisma-cli](.claude/skills/prisma-cli/): `prisma/skills`, Prisma 7 CLI, migrations and generate
 - [prisma-upgrade-v7](.claude/skills/prisma-upgrade-v7/): `prisma/skills`, Prisma 7 driver adapter and generator changes
 - [amazon-ses](.claude/skills/amazon-ses/): `aws/agent-toolkit-for-aws`, SES sending setup (load for the email module)
+- [nestjs-production](.claude/skills/nestjs-production/): `nestjs/agent-skills`, production setup: config, logs, health, throttling, OpenAPI, shutdown
+- [openapi-swagger-nestjs](.claude/skills/openapi-swagger-nestjs/): `davidcastagnetoa/skills`, `@nestjs/swagger` decorators and the OpenAPI contract
 
 ## Specs
 

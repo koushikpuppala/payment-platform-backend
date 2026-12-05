@@ -115,27 +115,88 @@ describe('AuditLogService, switched off', () => {
 })
 
 describe('AuditLogService.list', () => {
-	it('filters, pages and returns newest first', async () => {
+	const row = {
+		id: '0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10',
+		action: 'UPDATE',
+		entity: 'note',
+		entityId: 'n1',
+		oldData: { title: 'a' },
+		newData: null,
+		actor: 'api-key',
+		ipAddress: '10.0.0.1',
+		userAgent: 'secret-agent',
+		requestId: 'req-1',
+		createdAt: new Date('2026-12-05T10:00:00.000Z'),
+	}
+
+	const setup = () => {
 		const { service, db } = build(true)
 		const findMany = vi.fn()
 		const count = vi.fn()
 
 		Object.assign(db, {
 			auditLog: { findMany, count },
-			$transaction: vi.fn().mockResolvedValue([[{ id: 'a' }], 1]),
+			$transaction: vi.fn().mockResolvedValue([[row], 1]),
 		})
+
+		return { service, findMany }
+	}
+
+	it('filters, pages and sorts newest first by default, with id as the tie breaker', async () => {
+		const { service, findMany } = setup()
 
 		const page = await service.list({ entity: 'note', action: 'UPDATE', page: 2, limit: 10 })
 
-		expect(page).toEqual({
-			data: [{ id: 'a' }],
-			pagination: { page: 2, limit: 10, total: 1, totalPages: 1 },
-		})
+		expect(page.pagination).toEqual({ page: 2, limit: 10, total: 1, totalPages: 1 })
 		expect(findMany).toHaveBeenCalledWith({
-			where: { entity: 'note', entityId: undefined, action: 'UPDATE', requestId: undefined },
-			orderBy: { createdAt: 'desc' },
+			where: {
+				entity: 'note',
+				entityId: undefined,
+				action: 'UPDATE',
+				requestId: undefined,
+				createdAt: undefined,
+			},
+			orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
 			skip: 10,
 			take: 10,
 		})
+	})
+
+	it('shows each row through the explicit mapper: ISO timestamp, and no userAgent', async () => {
+		const { service } = setup()
+
+		const { data } = await service.list({})
+
+		expect(data[0]).toEqual({
+			id: row.id,
+			action: 'UPDATE',
+			entity: 'note',
+			entityId: 'n1',
+			oldData: { title: 'a' },
+			newData: null,
+			actor: 'api-key',
+			ipAddress: '10.0.0.1',
+			requestId: 'req-1',
+			createdAt: '2026-12-05T10:00:00.000Z',
+		})
+		expect(data[0]).not.toHaveProperty('userAgent')
+	})
+
+	it('turns from and to into a range that includes from and excludes to', async () => {
+		const { service, findMany } = setup()
+
+		await service.list({ from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z', sort: 'entity' })
+
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: expect.objectContaining({
+					createdAt: {
+						gte: new Date('2026-12-01T00:00:00Z'),
+						lt: new Date('2026-12-02T00:00:00Z'),
+					},
+				}),
+				orderBy: [{ entity: 'asc' }, { id: 'asc' }],
+			}),
+		)
 	})
 })

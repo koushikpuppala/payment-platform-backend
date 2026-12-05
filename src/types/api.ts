@@ -1,4 +1,5 @@
 // Shapes shared by controllers, interceptors and filters. Declare shared types here, not inline.
+import type { ErrorCode, FieldError } from './errors.js'
 
 export type PaginationMeta = {
 	page: number
@@ -35,13 +36,11 @@ export type ApiResponse<T = unknown> = {
 	endpoint: string
 	requestId?: string
 	error?: boolean
+	/** On an error: the code from the registry (spec 0003), stable enough for a client to switch on. */
+	code?: ErrorCode
+	/** On a `VALIDATION_FAILED` error: one entry per failed field. */
+	errors?: FieldError[]
 	result?: T
 	count?: number
 	pagination?: PaginationMeta
-}
-
-/** A known error with the status and message to answer it with. */
-export type HttpErrorInfo = {
-	status: number
-	message: string
 }

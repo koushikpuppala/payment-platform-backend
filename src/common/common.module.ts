@@ -1,10 +1,11 @@
 import { Global, Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
+import { ThrottlerModule } from '@nestjs/throttler'
 import type { Request } from 'express'
 import { Configuration } from '../config/configuration.js'
 import { GlobalExceptionFilter } from './filters/globalException.filter.js'
 import { ApiKeyGuard } from './guards/apiKey.guard.js'
+import { AppThrottlerGuard } from './guards/throttler.guard.js'
 import { LoggerInterceptor } from './interceptors/logger.interceptor.js'
 import { ResponseInterceptor } from './interceptors/response.interceptor.js'
 import { PaginationService } from './service/pagination.service.js'
@@ -41,7 +42,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 		PaginationService,
 		{ provide: APP_FILTER, useClass: GlobalExceptionFilter },
 		// The rate limit runs before the API key check, so guessing keys is slowed down too.
-		{ provide: APP_GUARD, useClass: ThrottlerGuard },
+		{ provide: APP_GUARD, useClass: AppThrottlerGuard },
 		{ provide: APP_GUARD, useClass: ApiKeyGuard },
 		// Interceptors run in the order listed on the way in, and in reverse on the way out.
 		{ provide: APP_INTERCEPTOR, useClass: LoggerInterceptor },
