@@ -26,6 +26,7 @@ cp .env.example .env                  # first time only
 docker compose up -d --wait           # local PostgreSQL, Redis and Mailpit (inbox on :8025)
 pnpm db:generate                      # build the Prisma client: after install and after schema edits
 pnpm db:migrate:dev --name <change>   # create and apply a migration
+pnpm db:drift                         # needs SHADOW_DATABASE_URL: fail if the schema files differ from the migrations
 pnpm start:dev                        # watch mode on PORT (8080 by default)
 pnpm build
 pnpm test                             # unit tests, *.spec.ts beside the code
@@ -71,7 +72,7 @@ CI runs the Biome check, the type check, build, unit and API tests, a Docker bui
 - Never log raw requests, headers or tokens. Log through `LoggerService`, never `console.log`.
 - Every change to data goes through `AuditLogService`, so it is audited in the same transaction. Do not write to `audit_logs` any other way. Spec 0001 (rule 11) adds a call that writes one or many audit rows inside the caller's transaction, for security and payment events. Use that call rather than a direct write.
 - Money is a `bigint` in minor units (paise, cents) with a currency code (INR or USD). Never use floating point on money. The API sends plain integers through one `toMoney()` mapper, and JSON columns, queue data, logs and audit rows hold money as a decimal string.
-- Services open their own `db.$transaction`, lock the invoice row (`SELECT ... FOR UPDATE`) before any allocation, and make no network, Redis or email call inside a transaction. Use the outbox for side effects.
+- Services open their own `db.$transaction`, lock rows with `SELECT ... FOR NO KEY UPDATE` in the fixed order invoice, payment, allocation, attempt, refund before they change any money counter (never change a unique key column inside one, see `prisma/AGENTS.md`), and make no network, Redis or email call inside a transaction. Use the outbox for side effects. The counters, their formulas and the `assertCountersConsistent` test helper are in `prisma/AGENTS.md`; every money feature's tests call that helper.
 - Gateway SDKs (`stripe`, `razorpay`, `cashfree-pg`) are imported only inside `src/modules/gateways/adapters/<provider>/`. Biome's `noRestrictedImports` enforces it, with an override for that folder in `biome.json`. Gateway keys live in environment variables, never in the database or an API response.
 - Tests never call a real gateway. Use the fake adapters, and sign webhook test payloads with the real algorithm and a test secret.
 - New settings for logging, audit or security follow the existing ones in `Configuration` and `.env.example`. A route that must stay open and unlimited (like health) uses `@Public()` and `@SkipThrottle()`.

@@ -19,7 +19,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 |---|---------|-------|--------|
 | 1 | Stack, repos and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | done |
-| 3 | Payment data model | Foundation | planned |
+| 3 | Payment data model | Foundation | in-progress |
 | 4 | API contract and conventions | Foundation | planned |
 | 5 | Design system and UI foundation | Foundation | planned |
 | 6 | Email and password sign in | Slice 1 | planned |
@@ -60,10 +60,22 @@ Capture conventions from the real scaffolded repos and adapt the template toolin
 **Done when:** each repo's `AGENTS.md` reflects the real stack, and lint, format and type check run clean in CI.
 - [x] Capture conventions and tooling choices: `/audit`, then `/develop tooling`
 
-### 3. Payment data model · needs a decision · GA
+### 3. Payment data model · in-progress · GA
 All the required entities with their constraints: users, roles, permissions, role permissions, branches, user branches, sessions, reset and verification tokens, customers, invoices, invoice items, service references, payments, payment attempts, payment events, allocations, refunds, gateway config, gateway health, outbox events and audit logs. Money in minor units. Backend.
 **Done when:** migrations apply from scratch, unique and check constraints enforce one allocation per payment and invoice pair, event and idempotency uniqueness, and no allocation beyond the amount due, and a constraint test proves each.
-- [ ] Design it (spec): `/architect payment data model`
+- [x] Design it (spec): `/architect payment data model`
+- [x] Build it: `/develop payment data model`
+  - [x] Prisma spike (partial indexes, shadow database) and the identity and billing migrations (AC-1, AC-3, AC-6 to AC-9, AC-11)
+  - [x] Payments and operations migrations with every composite key, live index and CHECK (AC-2, AC-4 to AC-9, AC-11)
+  - [x] Reference data seed function wired into the test reset helper (AC-10)
+  - [x] Counter check helper, constraint tests, CI drift check and AGENTS.md updates (AC-1 to AC-12)
+  - [x] Refund integrity from the review: refund to allocation link, credit note and attempt rules, helper and tests (AC-6, AC-7, AC-12, AC-13)
+  - [x] Review follow ups: stale model comments and a safer fault injection test (AC-13)
+- [x] Verify it: `/check verify payment data model`
+- [x] Test it: `/test payment data model`
+- [x] Review it (fresh model): `/check review payment data model`
+- [x] Document it: `/document payment data model`
+Spec [0002](../specs/0002-payment-data-model/index.md) · code in `prisma/`
 
 ### 4. API contract and conventions · needs a decision
 The shared rules for the two repos: `/api/v1`, error format, pagination, idempotency key header, validation failure shape, the OpenAPI document as the contract, CORS changes (the template allows no `PUT` and no auth or idempotency headers), and how the frontend gets typed access. Backend and frontend.
