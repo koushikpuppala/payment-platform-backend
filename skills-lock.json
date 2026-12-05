@@ -7,6 +7,20 @@
       "source": "aws/agent-toolkit-for-aws",
       "sourceType": "github"
     },
+    "nestjs-production": {
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "computedHash": "8c764e23242b00967a19083760323dc87dd8bd25b771ba6bf58a1dca11cd9a66",
+      "skillPath": "plugins/nestjs/skills/nestjs-production/SKILL.md",
+      "source": "nestjs/agent-skills",
+      "sourceType": "github"
+    },
+    "openapi-swagger-nestjs": {
+      "commit": "bd906f22af8d9d2fd20bfe7c46da5a71857c559e",
+      "computedHash": "ad1b808a5c6bb51af88a5384c43f081e4cc2d7e1d7469b77722a06209cf978e2",
+      "skillPath": "skills/openapi-swagger-nestjs/SKILL.md",
+      "source": "davidcastagnetoa/skills",
+      "sourceType": "github"
+    },
     "prisma-cli": {
       "commit": "8bc720f16102b3acce16e789c027f19b26492e87",
       "computedHash": "4a318f2d0d8b5d2ab63919a7a3a4fd862a323be979fad8dbf27c6ecfb560654f",
