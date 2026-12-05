@@ -7,6 +7,8 @@ declare global {
 			requestId?: string
 			startTime?: number
 			context?: RequestInfo
+			/** The checked `Idempotency-Key` of a route marked `@IdempotentRoute()`. */
+			idempotencyKey?: string
 		}
 	}
 }

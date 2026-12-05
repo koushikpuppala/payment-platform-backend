@@ -7,6 +7,9 @@ permissions:
     build: true
   esbuild:
     build: true
+  # Telemetry only (pulled in by @nestjs/swagger). Never run its install script.
+  "@scarf/scarf":
+    build: false
   prisma:
     build: true
 

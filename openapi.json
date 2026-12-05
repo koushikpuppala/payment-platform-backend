@@ -1,0 +1,718 @@
+{
+	"components": {
+		"schemas": {
+			"AuditAction": {
+				"enum": [
+					"CREATE",
+					"UPDATE",
+					"DELETE"
+				],
+				"type": "string"
+			},
+			"AuditLog": {
+				"properties": {
+					"action": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/AuditAction"
+							}
+						]
+					},
+					"actor": {
+						"description": "Who made the change.",
+						"example": "api-key",
+						"nullable": true,
+						"type": "string"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"entity": {
+						"description": "What kind of thing changed.",
+						"example": "invoice",
+						"type": "string"
+					},
+					"entityId": {
+						"description": "Which one changed.",
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"ipAddress": {
+						"example": "203.0.113.7",
+						"nullable": true,
+						"type": "string"
+					},
+					"newData": {
+						"additionalProperties": true,
+						"description": "The values after the change. Null for a delete. Money inside is a decimal string.",
+						"nullable": true,
+						"type": "object"
+					},
+					"oldData": {
+						"additionalProperties": true,
+						"description": "The values before the change. Null for a create. Money inside is a decimal string.",
+						"nullable": true,
+						"type": "object"
+					},
+					"requestId": {
+						"example": "Xk2p9f0aLq",
+						"nullable": true,
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"action",
+					"entity",
+					"entityId",
+					"oldData",
+					"newData",
+					"actor",
+					"ipAddress",
+					"requestId",
+					"createdAt"
+				],
+				"type": "object"
+			},
+			"AuditLogPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/AuditLog"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
+			"Currency": {
+				"enum": [
+					"INR",
+					"USD"
+				],
+				"type": "string"
+			},
+			"ErrorCode": {
+				"description": "Stable code a client can switch on. Keep a default branch: new codes are added over time.",
+				"enum": [
+					"VALIDATION_FAILED",
+					"BAD_REQUEST",
+					"IDEMPOTENCY_KEY_REQUIRED",
+					"IDEMPOTENCY_KEY_INVALID",
+					"UNAUTHORIZED",
+					"FORBIDDEN",
+					"NOT_FOUND",
+					"CONFLICT",
+					"IDEMPOTENCY_KEY_IN_FLIGHT",
+					"PAYLOAD_TOO_LARGE",
+					"UNSUPPORTED_MEDIA_TYPE",
+					"UNPROCESSABLE",
+					"IDEMPOTENCY_KEY_REUSED",
+					"RATE_LIMITED",
+					"INTERNAL_ERROR",
+					"SERVICE_UNAVAILABLE"
+				],
+				"type": "string"
+			},
+			"ErrorResponse": {
+				"properties": {
+					"code": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/ErrorCode"
+							}
+						],
+						"description": "Stable code a client can switch on. Keep a default branch: new codes are added over time.",
+						"example": "VALIDATION_FAILED"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs?limit=500",
+						"type": "string"
+					},
+					"error": {
+						"description": "Always true on an error.",
+						"example": true,
+						"type": "boolean"
+					},
+					"errors": {
+						"description": "Only on VALIDATION_FAILED: one entry per failed constraint.",
+						"items": {
+							"$ref": "#/components/schemas/FieldError"
+						},
+						"type": "array"
+					},
+					"message": {
+						"description": "Safe to show a person.",
+						"example": "limit must not be greater than 100",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"statusCode": {
+						"example": 400,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"error",
+					"code",
+					"statusCode",
+					"timestamp",
+					"endpoint"
+				],
+				"type": "object"
+			},
+			"FieldError": {
+				"properties": {
+					"field": {
+						"description": "Dotted path of the field that failed.",
+						"example": "items.0.amount",
+						"type": "string"
+					},
+					"message": {
+						"example": "amount must not be less than 1",
+						"type": "string"
+					}
+				},
+				"required": [
+					"field",
+					"message"
+				],
+				"type": "object"
+			},
+			"HealthStatus": {
+				"properties": {
+					"status": {
+						"enum": [
+							"ok"
+						],
+						"example": "ok",
+						"type": "string"
+					}
+				},
+				"required": [
+					"status"
+				],
+				"type": "object"
+			},
+			"HealthStatusEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/HealthStatus"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"Money": {
+				"properties": {
+					"amount": {
+						"description": "Minor units: paise for INR, cents for USD. 150000 is 1500.00 rupees.",
+						"example": 150000,
+						"format": "int64",
+						"type": "integer"
+					},
+					"currency": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Currency"
+							}
+						],
+						"example": "INR"
+					}
+				},
+				"required": [
+					"amount",
+					"currency"
+				],
+				"type": "object"
+			},
+			"PaginationMeta": {
+				"properties": {
+					"limit": {
+						"description": "Rows per page.",
+						"example": 20,
+						"maximum": 100,
+						"minimum": 1,
+						"type": "integer"
+					},
+					"page": {
+						"description": "The page that was asked for.",
+						"example": 1,
+						"minimum": 1,
+						"type": "integer"
+					},
+					"total": {
+						"description": "Rows that match the filters.",
+						"example": 42,
+						"minimum": 0,
+						"type": "integer"
+					},
+					"totalPages": {
+						"description": "Pages in all, never below 1: ceil(total / limit).",
+						"example": 3,
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"page",
+					"limit",
+					"total",
+					"totalPages"
+				],
+				"type": "object"
+			},
+			"Readiness": {
+				"properties": {
+					"checks": {
+						"$ref": "#/components/schemas/ReadinessChecks"
+					},
+					"status": {
+						"enum": [
+							"ok"
+						],
+						"example": "ok",
+						"type": "string"
+					}
+				},
+				"required": [
+					"status",
+					"checks"
+				],
+				"type": "object"
+			},
+			"ReadinessChecks": {
+				"properties": {
+					"database": {
+						"example": true,
+						"type": "boolean"
+					},
+					"redis": {
+						"example": true,
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"database",
+					"redis"
+				],
+				"type": "object"
+			},
+			"ReadinessEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/Readiness"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			}
+		},
+		"securitySchemes": {
+			"bearer": {
+				"bearerFormat": "token",
+				"scheme": "bearer",
+				"type": "http"
+			},
+			"x-api-key": {
+				"in": "header",
+				"name": "x-api-key",
+				"type": "apiKey"
+			}
+		}
+	},
+	"info": {
+		"contact": {},
+		"description": "The backend of the payment handling platform. This document is generated from the code: do not edit it by hand.",
+		"title": "Payment Platform API",
+		"version": "1"
+	},
+	"openapi": "3.0.0",
+	"paths": {
+		"/api/health": {
+			"get": {
+				"description": "Answers as long as the process runs. No dependencies.",
+				"operationId": "Health_live",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HealthStatusEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [],
+				"summary": "Liveness",
+				"tags": [
+					"Health"
+				],
+				"x-unthrottled": true
+			}
+		},
+		"/api/health/ready": {
+			"get": {
+				"description": "Also checks PostgreSQL and Redis.",
+				"operationId": "Health_ready",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReadinessEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "A dependency is down.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					}
+				},
+				"security": [],
+				"summary": "Readiness",
+				"tags": [
+					"Health"
+				],
+				"x-unthrottled": true
+			}
+		},
+		"/api/v1/audit-logs": {
+			"get": {
+				"description": "Newest first unless `sort` says otherwise.",
+				"operationId": "AuditLog_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Start of the range, inclusive. ISO 8601 with Z or an offset.",
+						"in": "query",
+						"name": "from",
+						"required": false,
+						"schema": {
+							"format": "date-time",
+							"type": "string"
+						}
+					},
+					{
+						"description": "End of the range, exclusive. Must be later than `from`.",
+						"in": "query",
+						"name": "to",
+						"required": false,
+						"schema": {
+							"format": "date-time",
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "-createdAt",
+							"enum": [
+								"createdAt",
+								"entity",
+								"action",
+								"-createdAt",
+								"-entity",
+								"-action"
+							],
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "entity",
+						"required": false,
+						"schema": {
+							"example": "invoice",
+							"maxLength": 100,
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "entityId",
+						"required": false,
+						"schema": {
+							"maxLength": 100,
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "action",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/AuditAction"
+						}
+					},
+					{
+						"description": "The `x-request-id` of the request that made the change.",
+						"in": "query",
+						"name": "requestId",
+						"required": false,
+						"schema": {
+							"maxLength": 100,
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AuditLogPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "List audit log entries",
+				"tags": [
+					"Audit logs"
+				],
+				"x-paginated": true
+			}
+		}
+	},
+	"security": [
+		{
+			"x-api-key": []
+		}
+	],
+	"tags": []
+}

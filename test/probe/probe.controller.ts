@@ -11,8 +11,11 @@ import {
 	Query,
 	Req,
 } from '@nestjs/common'
+import { ApiResponse } from '@nestjs/swagger'
 import { SkipThrottle } from '@nestjs/throttler'
 import type { Request } from 'express'
+import { IdempotencyKey } from '../../src/common/decorators/idempotencyKey.decorator.js'
+import { IdempotentRoute } from '../../src/common/decorators/idempotentRoute.decorator.js'
 import { Public } from '../../src/common/decorators/public.decorator.js'
 import { ProbeDto, ProbeQueryDto } from './probe.dto.js'
 import { ProbeService } from './probe.service.js'
@@ -40,6 +43,20 @@ export class ProbeController {
 	@Delete(':id')
 	remove(@Param('id', ParseUUIDPipe) id: string) {
 		return this.probes.remove(id)
+	}
+
+	/** Test only: a money moving route shape. Echoes the checked key, so a test can see the guard ran first. */
+	@Post('idempotent')
+	@ApiResponse({ status: 201, description: 'Created.' })
+	@IdempotentRoute()
+	idempotent(@Body() dto: ProbeDto, @IdempotencyKey() key: string) {
+		return { key, title: dto.title }
+	}
+
+	/** Test only: always crashes, so a test can see the 500 body. */
+	@Get('crash')
+	crash(): never {
+		throw new Error('relation "secret_table" does not exist')
 	}
 
 	/**

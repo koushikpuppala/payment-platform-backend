@@ -17,7 +17,10 @@ const bootstrap = async () => {
 	app.useLogger(logger)
 	configureApp(app)
 
-	const { port } = app.get(Configuration)
+	const { port, production, swaggerEnabled } = app.get(Configuration)
+
+	if (production && swaggerEnabled)
+		logger.warn('SWAGGER_ENABLED is true in production: /api/docs maps every route', 'Bootstrap')
 
 	await app.listen(port)
 

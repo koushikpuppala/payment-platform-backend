@@ -31,6 +31,10 @@ export class Configuration {
 	readonly throttleEnabled = this.boolean('THROTTLE_ENABLED', true)
 	readonly bodyLimit = this.get('BODY_LIMIT', '100kb')
 
+	// The Swagger page and openapi.json at /api/docs. On outside production, off in production: they map every
+	// money and auth route. An explicit true in production is honoured, with a warning at startup.
+	readonly swaggerEnabled = this.boolean('SWAGGER_ENABLED', !this.production)
+
 	// Error reporting to Sentry. Off unless asked for.
 	readonly sentry = {
 		enabled: this.boolean('ENABLE_SENTRY', false),

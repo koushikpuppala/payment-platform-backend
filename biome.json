@@ -31,6 +31,7 @@
 			"!CHANGELOG.md",
 			"!.claude/skills",
 			"!skills-lock.json",
+			"!openapi.json",
 			"!docs"
 		]
 	},

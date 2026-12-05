@@ -1,0 +1,9 @@
+{
+	"tool": "vitest",
+	"gate": null,
+	"additionalTools": ["supertest"],
+	"e2eTool": "none",
+	"testDir": "unit specs beside the source (src/**/*.spec.ts); database and API tests in test/ (*.e2e-spec.ts)",
+	"filePattern": "*.spec.ts",
+	"packageManager": "pnpm"
+}

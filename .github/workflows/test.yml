@@ -73,6 +73,16 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      # The document is generated from the code with no database or Redis (spec 0003). If it differs from the
+      # committed openapi.json, a DTO or route changed without running `pnpm openapi:generate`.
+      - name: OpenAPI document is up to date
+        run: |
+          node dist/openapi.js
+          git diff --exit-code -- openapi.json || {
+            echo "::error::openapi.json is out of date. Run 'pnpm openapi:generate' and commit it."
+            exit 1
+          }
+
   integration:
     name: API tests (PostgreSQL and Redis)
     needs: changes
