@@ -104,6 +104,16 @@ jobs:
       - name: Generate Prisma client and apply migrations
         run: pnpm db:generate && pnpm db:migrate:deploy
 
+      # The migrations just ran on an empty database. This replays them in a second empty database and fails if the
+      # schema files describe anything different (a partial index, a key or a column). Hand written CHECK constraints
+      # never show up here, the API tests prove those.
+      - name: Check the schema files match the migrations
+        env:
+          SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_shadow
+        run: |
+          docker compose exec -T postgres psql -U postgres -c 'CREATE DATABASE app_shadow'
+          pnpm db:drift
+
       - name: API tests
         run: pnpm test:e2e
 

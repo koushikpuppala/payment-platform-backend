@@ -17,5 +17,7 @@ export default defineConfig({
 	// A folder: Prisma reads prisma/schema.prisma and every file in prisma/schema/.
 	schema: 'prisma',
 	migrations: { path: 'prisma/migrations' },
-	datasource: { url: databaseUrl },
+	// `pnpm db:drift` replays the migrations in an empty shadow database and needs this set (CI sets it).
+	// `migrate dev` does not: without it, Prisma makes its own temporary shadow database.
+	datasource: { url: databaseUrl, shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL },
 })

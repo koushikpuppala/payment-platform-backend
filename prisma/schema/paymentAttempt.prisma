@@ -1,0 +1,50 @@
+// One call to a gateway for a payment. `created` means the row exists before the gateway call, `pending` means the
+// call was sent (answered or timed out, spec 0001 rule 17). At most one attempt per payment is in flight
+// (created or pending), enforced by the partial unique index below, which forces reconciliation before a replacement.
+// `checkoutData` holds non secret values only (the Stripe checkout URL, the Razorpay order id, the Cashfree payment
+// session id). `refundedMinor` counts pending and succeeded refunds.
+// The key (paymentId, amountMinor, currency) -> payments makes an attempt match its payment in amount and currency.
+// CHECKs (hand written in the `payments` migration): attempt_number >= 1, amount_minor > 0, refunded_minor >= 0,
+// refunded_minor <= amount_minor.
+// CHECK (hand written in the `refund_integrity` migration): payment_attempts_refunded_needs_succeeded_check,
+// status = 'succeeded' OR refunded_minor = 0, so only a succeeded attempt can carry a refund counter.
+model PaymentAttempt {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  paymentId         String        @map("payment_id") @db.Uuid
+  attemptNumber     Int           @map("attempt_number")
+  gateway           Gateway
+  status            AttemptStatus @default(CREATED)
+  amountMinor       BigInt        @map("amount_minor")
+  currency          Currency
+  providerReference String?       @map("provider_reference")
+  checkoutData      Json?         @map("checkout_data")
+  refundedMinor     BigInt        @default(0) @map("refunded_minor")
+  routingSnapshot   Json          @map("routing_snapshot")
+  failureCode       String?       @map("failure_code")
+  failureMessage    String?       @map("failure_message")
+  startedAt         DateTime?     @map("started_at") @db.Timestamptz(3)
+  completedAt       DateTime?     @map("completed_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payment Payment        @relation(fields: [paymentId, amountMinor, currency], references: [id, amountMinor, currency], onDelete: Restrict, onUpdate: Restrict)
+  events  PaymentEvent[]
+  refunds Refund[]
+
+  @@unique([paymentId, attemptNumber], map: "payment_attempt_payment_id_attempt_number_unique")
+  @@unique([gateway, providerReference], map: "payment_attempt_gateway_provider_reference_unique")
+  @@unique([id, paymentId], map: "payment_attempt_id_payment_id_unique")
+  @@unique([id, paymentId, gateway, currency], map: "payment_attempt_id_payment_id_gateway_currency_unique")
+  @@unique([paymentId], where: raw("status = 'created' OR status = 'pending'"), map: "payment_attempt_payment_id_in_flight_unique")
+  @@index([status, createdAt], map: "payment_attempt_status_created_at_index")
+  @@map("payment_attempts")
+}
+
+enum AttemptStatus {
+  CREATED   @map("created")
+  PENDING   @map("pending")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+  CANCELLED @map("cancelled")
+}

@@ -1,0 +1,35 @@
+// One row per login. The refresh token is stored only as a SHA 256 hash and rotates on every refresh.
+// `previousRefreshTokenHash` is the hash before the last rotation, so a replayed old token is detected.
+model Session {
+  id                       String               @id @default(uuid(7)) @db.Uuid
+  userId                   String               @map("user_id") @db.Uuid
+  refreshTokenHash         String               @map("refresh_token_hash")
+  previousRefreshTokenHash String?              @map("previous_refresh_token_hash")
+  rotatedAt                DateTime?            @map("rotated_at") @db.Timestamptz(3)
+  expiresAt                DateTime             @map("expires_at") @db.Timestamptz(3)
+  revokedAt                DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  revokedReason            SessionRevokeReason? @map("revoked_reason")
+  lastUsedAt               DateTime?            @map("last_used_at") @db.Timestamptz(3)
+  ipAddress                String?              @map("ip_address")
+  userAgent                String?              @map("user_agent")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([refreshTokenHash], map: "session_refresh_token_hash_unique")
+  @@index([userId], map: "session_user_id_index")
+  @@index([expiresAt], map: "session_expires_at_index")
+  @@index([previousRefreshTokenHash], map: "session_previous_refresh_token_hash_index")
+  @@map("sessions")
+}
+
+enum SessionRevokeReason {
+  LOGOUT          @map("logout")
+  LOGOUT_ALL      @map("logout_all")
+  PASSWORD_CHANGE @map("password_change")
+  PASSWORD_RESET  @map("password_reset")
+  REUSE_DETECTED  @map("reuse_detected")
+  ADMIN           @map("admin")
+}

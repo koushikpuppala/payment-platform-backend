@@ -1,0 +1,19 @@
+// What an invoice is for, in the customer's own words (a meter number, an account code). Unique per customer.
+// `(id, customerId)` is unique so that an invoice can point at it with a composite key that also carries the
+// customer, which makes it impossible to reference another customer's service.
+model ServiceReference {
+  id         String @id @default(uuid(7)) @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  code       String
+  label      String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoices Invoice[]
+
+  @@unique([customerId, code], map: "service_reference_customer_id_code_unique")
+  @@unique([id, customerId], map: "service_reference_id_customer_id_unique")
+  @@map("service_references")
+}

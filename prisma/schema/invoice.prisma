@@ -1,0 +1,51 @@
+// What a customer owes. Money is a bigint in minor units, with its currency on the same row.
+//
+// Counters (stored so the database can enforce the rules, changed only under the lock order in prisma/AGENTS.md):
+//   allocatedMinor  money applied to this invoice and still held
+//   creditedMinor   the part of the sale cancelled by credit notes
+// Amount due = totalMinor - creditedMinor - allocatedMinor (0 when the invoice is void). It is derived, not stored.
+//
+// CHECKs (hand written in the `billing` migration): total_minor > 0, allocated_minor >= 0, credited_minor >= 0,
+// allocated_minor + credited_minor <= total_minor.
+// `(id, customerId, branchId, currency)` is unique: it is the target of the payment's composite key, so a payment
+// can never differ from its invoice in customer, branch or currency.
+model Invoice {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  number             String
+  customerId         String        @map("customer_id") @db.Uuid
+  branchId           String        @map("branch_id") @db.Uuid
+  serviceReferenceId String?       @map("service_reference_id") @db.Uuid
+  currency           Currency
+  totalMinor         BigInt        @map("total_minor")
+  allocatedMinor     BigInt        @default(0) @map("allocated_minor")
+  creditedMinor      BigInt        @default(0) @map("credited_minor")
+  status             InvoiceStatus @default(OPEN)
+  issuedAt           DateTime      @default(now()) @map("issued_at") @db.Timestamptz(3)
+  dueAt              DateTime?     @map("due_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer         Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch           Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  serviceReference ServiceReference? @relation(fields: [serviceReferenceId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  items            InvoiceItem[]
+  payments         Payment[]
+  allocations      Allocation[]
+  refunds          Refund[]
+  creditNotes      CreditNote[]
+
+  @@unique([number], map: "invoice_number_unique")
+  @@unique([id, customerId, branchId, currency], map: "invoice_id_customer_id_branch_id_currency_unique")
+  @@index([customerId, issuedAt], map: "invoice_customer_id_issued_at_index")
+  @@index([branchId, status], map: "invoice_branch_id_status_index")
+  @@index([serviceReferenceId], map: "invoice_service_reference_id_index")
+  @@map("invoices")
+}
+
+enum InvoiceStatus {
+  OPEN     @map("open")
+  PAID     @map("paid")
+  VOID     @map("void")
+  CREDITED @map("credited")
+}

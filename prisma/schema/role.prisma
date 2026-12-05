@@ -1,0 +1,14 @@
+// The three roles (customer, staff, admin), seeded by `seedReferenceData`.
+model Role {
+  id   String @id @default(uuid(7)) @db.Uuid
+  name String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@unique([name], map: "role_name_unique")
+  @@map("roles")
+}

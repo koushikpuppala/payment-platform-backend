@@ -1,0 +1,69 @@
+// A refund of one succeeded attempt. It reserves counters when created (attempt, payment and either the allocation
+// or the payment excess), and undoes them if it fails. A refund for `excess_collection` takes the money from
+// `payments.excess_minor`; any other reason reverses allocation and, once it succeeds, issues a credit note.
+// The split (allocationReversedMinor + excessPortionMinor = amountMinor) has only one part in use.
+// Keys: (attemptId, paymentId, gateway, currency) -> payment_attempts, so the attempt belongs to the payment and
+// shares its gateway and currency; (paymentId, invoiceId) -> payments, so the invoice is the payment's;
+// unique (id, invoiceId, currency, allocationReversedMinor) is the target of the credit note key.
+// (allocationId, paymentId, invoiceId) -> allocations (id, paymentId, invoiceId) ties a refund that reverses allocation
+// to a real allocation of its own payment and invoice. It is optional: an excess refund names none, and the key is
+// then skipped (MATCH SIMPLE), so the CHECK below forces `allocationId` whenever allocation is reversed.
+// CHECKs (hand written in the `payments` migration): amount_minor > 0, allocation_reversed_minor >= 0,
+// excess_portion_minor >= 0, allocation_reversed_minor + excess_portion_minor = amount_minor,
+// allocation_reversed_minor = 0 OR excess_portion_minor = 0, (reason = 'excess_collection') = (excess_portion_minor > 0).
+// CHECK (hand written in the `refund_integrity` migration): refunds_allocation_link_check,
+// (allocation_reversed_minor > 0) = (allocation_id IS NOT NULL).
+// TRIGGER (hand written in `refund_integrity`, invisible to Prisma and to the drift check): `refunds_status_final`
+// rejects any status change once the old status is not `pending`, so a refund ends once and a failed or succeeded
+// refund can never change under a credit note. The status is kept out of every key on purpose (see prisma/AGENTS.md).
+model Refund {
+  id                      String       @id @default(uuid(7)) @db.Uuid
+  paymentId               String       @map("payment_id") @db.Uuid
+  attemptId               String       @map("attempt_id") @db.Uuid
+  invoiceId               String       @map("invoice_id") @db.Uuid
+  allocationId            String?      @map("allocation_id") @db.Uuid
+  gateway                 Gateway
+  amountMinor             BigInt       @map("amount_minor")
+  currency                Currency
+  status                  RefundStatus @default(PENDING)
+  reason                  RefundReason
+  allocationReversedMinor BigInt       @default(0) @map("allocation_reversed_minor")
+  excessPortionMinor      BigInt       @default(0) @map("excess_portion_minor")
+  providerRefundId        String?      @map("provider_refund_id")
+  requestedById           String       @map("requested_by_id") @db.Uuid
+  failureCode             String?      @map("failure_code")
+  completedAt             DateTime?    @map("completed_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  attempt     PaymentAttempt @relation(fields: [attemptId, paymentId, gateway, currency], references: [id, paymentId, gateway, currency], onDelete: Restrict, onUpdate: Restrict)
+  payment     Payment        @relation(fields: [paymentId, invoiceId], references: [id, invoiceId], onDelete: Restrict, onUpdate: Restrict)
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocation  Allocation?    @relation(fields: [allocationId, paymentId, invoiceId], references: [id, paymentId, invoiceId], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy User           @relation(fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  events      PaymentEvent[]
+  creditNotes CreditNote[]
+
+  @@unique([gateway, providerRefundId], map: "refund_gateway_provider_refund_id_unique")
+  @@unique([id, invoiceId, currency, allocationReversedMinor], map: "refund_id_invoice_id_currency_allocation_reversed_minor_unique")
+  @@index([paymentId], map: "refund_payment_id_index")
+  @@index([attemptId], map: "refund_attempt_id_index")
+  @@index([invoiceId], map: "refund_invoice_id_index")
+  @@index([allocationId], map: "refund_allocation_id_index")
+  @@index([requestedById], map: "refund_requested_by_id_index")
+  @@index([status, createdAt], map: "refund_status_created_at_index")
+  @@map("refunds")
+}
+
+enum RefundStatus {
+  PENDING   @map("pending")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+}
+
+enum RefundReason {
+  CUSTOMER_REQUEST  @map("customer_request")
+  EXCESS_COLLECTION @map("excess_collection")
+  OTHER             @map("other")
+}

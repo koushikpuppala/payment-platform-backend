@@ -1,0 +1,27 @@
+// A one time email verification or password reset token, stored only as a SHA 256 hash.
+// A user has at most one unused token of each type (the partial unique index below). Issuing a new one deletes
+// the unused one of that type in the same transaction.
+// The partial index predicate uses `IS NULL`, which Postgres stores as written, so Prisma reports no drift.
+model UserToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      UserTokenType
+  tokenHash String        @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash], map: "user_token_token_hash_unique")
+  @@unique([userId, type], where: raw("used_at IS NULL"), map: "user_token_live_unique")
+  @@index([userId], map: "user_token_user_id_index")
+  @@map("user_tokens")
+}
+
+enum UserTokenType {
+  EMAIL_VERIFICATION @map("email_verification")
+  PASSWORD_RESET     @map("password_reset")
+}

@@ -1,0 +1,23 @@
+// The payer. One customer per user (unique user_id). `billingCountry` and `billingCountryVerifiedAt` are set
+// together, only by the seed or an admin action, and no customer facing DTO accepts them. Routing trusts the
+// country only when `billingCountryVerifiedAt` is set.
+// CHECK (hand written in the `billing` migration): billing_country matches '^[A-Z]{2}$'.
+model Customer {
+  id                       String    @id @default(uuid(7)) @db.Uuid
+  userId                   String    @map("user_id") @db.Uuid
+  name                     String
+  phone                    String?
+  billingCountry           String?   @map("billing_country") @db.Char(2)
+  billingCountryVerifiedAt DateTime? @map("billing_country_verified_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  serviceReferences ServiceReference[]
+  invoices          Invoice[]
+  payments          Payment[]
+
+  @@unique([userId], map: "customer_user_id_unique")
+  @@map("customers")
+}

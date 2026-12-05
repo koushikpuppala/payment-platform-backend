@@ -1,0 +1,20 @@
+// One line of an invoice. The currency is the invoice's. The invoice creator makes the invoice `totalMinor` equal
+// the sum of its item amounts in one transaction (row 7 tests it).
+// CHECKs (hand written in the `billing` migration): quantity > 0, unit_amount_minor >= 0,
+// amount_minor = quantity * unit_amount_minor.
+model InvoiceItem {
+  id              String @id @default(uuid(7)) @db.Uuid
+  invoiceId       String @map("invoice_id") @db.Uuid
+  description     String
+  quantity        Int
+  unitAmountMinor BigInt @map("unit_amount_minor")
+  amountMinor     BigInt @map("amount_minor")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([invoiceId], map: "invoice_item_invoice_id_index")
+  @@map("invoice_items")
+}

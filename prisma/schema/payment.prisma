@@ -1,0 +1,58 @@
+// One attempt by a customer to pay one invoice in full. Payments pay the whole remaining balance, so there is no
+// partially paid status. A failed payment is retried by adding an attempt to it (row 19), so a new payment is only
+// possible once the old one is paid or cancelled.
+//
+// Counters (changed only under the lock order in prisma/AGENTS.md; test/helpers/assertCountersConsistent.ts checks them):
+//   collectedMinor  total of succeeded attempt amounts
+//   excessMinor     collected money never allocated, still awaiting refund or review
+//   refundedMinor   pending and succeeded refunds
+//
+// Keys that make a mismatch impossible:
+//   (invoiceId, customerId, branchId, currency) -> invoices: a payment matches its invoice
+//   unique (id, invoiceId, currency)            target of the allocation key
+//   unique (id, invoiceId)                      target of the refund key
+//   unique (id, amountMinor, currency)          target of the attempt key
+// The partial unique index allows one live payment (pending or failed) per invoice. Its predicate uses `=` and
+// `OR`, never `IN`, so `prisma migrate diff` reports no drift.
+// CHECKs (hand written in the `payments` migration): amount_minor > 0, collected_minor >= 0, excess_minor >= 0,
+// refunded_minor >= 0, refunded_minor <= collected_minor, excess_minor <= collected_minor.
+model Payment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  invoiceId      String        @map("invoice_id") @db.Uuid
+  branchId       String        @map("branch_id") @db.Uuid
+  amountMinor    BigInt        @map("amount_minor")
+  currency       Currency
+  status         PaymentStatus @default(PENDING)
+  collectedMinor BigInt        @default(0) @map("collected_minor")
+  excessMinor    BigInt        @default(0) @map("excess_minor")
+  refundedMinor  BigInt        @default(0) @map("refunded_minor")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer    Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch      Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice     Invoice          @relation(fields: [invoiceId, customerId, branchId, currency], references: [id, customerId, branchId, currency], onDelete: Restrict, onUpdate: Restrict)
+  attempts    PaymentAttempt[]
+  events      PaymentEvent[]
+  allocations Allocation[]
+  refunds     Refund[]
+
+  @@unique([id, invoiceId, currency], map: "payment_id_invoice_id_currency_unique")
+  @@unique([id, invoiceId], map: "payment_id_invoice_id_unique")
+  @@unique([id, amountMinor, currency], map: "payment_id_amount_minor_currency_unique")
+  @@unique([invoiceId], where: raw("status = 'pending' OR status = 'failed'"), map: "payment_invoice_id_live_unique")
+  @@index([invoiceId], map: "payment_invoice_id_index")
+  @@index([customerId, createdAt], map: "payment_customer_id_created_at_index")
+  @@index([branchId, status, createdAt], map: "payment_branch_id_status_created_at_index")
+  @@index([branchId, createdAt], where: raw("excess_minor > 0"), map: "payment_branch_id_created_at_excess_index")
+  @@map("payments")
+}
+
+enum PaymentStatus {
+  PENDING   @map("pending")
+  PAID      @map("paid")
+  FAILED    @map("failed")
+  CANCELLED @map("cancelled")
+}

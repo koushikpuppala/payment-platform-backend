@@ -1,0 +1,29 @@
+// A side effect (an email, a gateway call, a job) saved in the same transaction as the change that needs it, then
+// sent by a relay. When the relay claims a row it moves `availableAt` forward by a lease, and the sweep re drives a
+// row whose lease ran out. Money inside `payload` is a decimal string (spec 0001 rule 10).
+// `aggregateId` names a row in a table that depends on `aggregateType`, so it is not a foreign key.
+model OutboxEvent {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  type          String
+  aggregateType String       @map("aggregate_type")
+  aggregateId   String       @map("aggregate_id")
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  availableAt   DateTime     @default(now()) @map("available_at") @db.Timestamptz(3)
+  sentAt        DateTime?    @map("sent_at") @db.Timestamptz(3)
+  lastError     String?      @map("last_error")
+  requestId     String?      @map("request_id")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([availableAt], where: raw("status = 'pending'"), map: "outbox_event_pending_available_at_index")
+  @@map("outbox_events")
+}
+
+enum OutboxStatus {
+  PENDING @map("pending")
+  SENT    @map("sent")
+  DEAD    @map("dead")
+}

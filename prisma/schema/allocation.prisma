@@ -1,0 +1,30 @@
+// Money from a payment applied to an invoice. One per (payment, invoice) pair, and since a payment pays exactly one
+// invoice, one per payment. The composite key (paymentId, invoiceId, currency) -> payments means an allocation can
+// only point at its payment's own invoice and currency. `reversedMinor` is the part reserved for refunds.
+// CHECKs (hand written in the `payments` migration): amount_minor > 0, reversed_minor >= 0,
+// reversed_minor <= amount_minor.
+// unique (id, paymentId, invoiceId), added by the `refund_integrity` migration, is the target of the refund allocation key
+// (`refunds.allocation_id`), so a refund that
+// reverses allocation names an allocation of its own payment and invoice. `reversedMinor` equals the sum of the
+// pending and succeeded `refunds.allocation_reversed_minor` that name this allocation (assertCountersConsistent).
+model Allocation {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  paymentId     String   @map("payment_id") @db.Uuid
+  invoiceId     String   @map("invoice_id") @db.Uuid
+  currency      Currency
+  amountMinor   BigInt   @map("amount_minor")
+  reversedMinor BigInt   @default(0) @map("reversed_minor")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payment Payment @relation(fields: [paymentId, invoiceId, currency], references: [id, invoiceId, currency], onDelete: Restrict, onUpdate: Restrict)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  refunds Refund[]
+
+  @@unique([paymentId, invoiceId], map: "allocation_payment_id_invoice_id_unique")
+  @@unique([id, paymentId, invoiceId], map: "allocation_id_payment_id_invoice_id_unique")
+  @@index([invoiceId], map: "allocation_invoice_id_index")
+  @@map("allocations")
+}

@@ -1,0 +1,42 @@
+// A webhook notification, stored once after its signature is verified (never before). A replayed notification hits
+// the unique (gateway, dedupeKey) and changes nothing. `payload` is the verified provider payload as it arrived and
+// is never logged. The three ids stay empty until the event is matched. The composite key (attemptId, paymentId)
+// means an event's attempt belongs to the event's payment.
+// CHECK (hand written in the `payments` migration): attempt_id IS NULL OR payment_id IS NOT NULL.
+model PaymentEvent {
+  id              String               @id @default(uuid(7)) @db.Uuid
+  gateway         Gateway
+  dedupeKey       String               @map("dedupe_key")
+  eventType       String               @map("event_type")
+  payload         Json
+  providerEventAt DateTime?            @map("provider_event_at") @db.Timestamptz(3)
+  receivedAt      DateTime             @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt     DateTime?            @map("processed_at") @db.Timestamptz(3)
+  outcome         PaymentEventOutcome?
+  processingError String?              @map("processing_error")
+  paymentId       String?              @map("payment_id") @db.Uuid
+  attemptId       String?              @map("attempt_id") @db.Uuid
+  refundId        String?              @map("refund_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payment Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attempt PaymentAttempt? @relation(fields: [attemptId, paymentId], references: [id, paymentId], onDelete: Restrict, onUpdate: Restrict)
+  refund  Refund?         @relation(fields: [refundId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([gateway, dedupeKey], map: "payment_event_gateway_dedupe_key_unique")
+  @@index([paymentId], map: "payment_event_payment_id_index")
+  @@index([attemptId], map: "payment_event_attempt_id_index")
+  @@index([refundId], map: "payment_event_refund_id_index")
+  @@index([receivedAt], where: raw("processed_at IS NULL"), map: "payment_event_unprocessed_index")
+  @@map("payment_events")
+}
+
+enum PaymentEventOutcome {
+  APPLIED         @map("applied")
+  DUPLICATE_STATE @map("duplicate_state")
+  STALE           @map("stale")
+  UNMATCHED       @map("unmatched")
+  FAILED          @map("failed")
+}

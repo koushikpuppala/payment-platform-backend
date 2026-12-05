@@ -1,0 +1,17 @@
+// A branch of the business. Staff see only the invoices and payments of their own branches.
+model Branch {
+  id     String  @id @default(uuid(7)) @db.Uuid
+  code   String
+  name   String
+  active Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  userBranches UserBranch[]
+  invoices     Invoice[]
+  payments     Payment[]
+
+  @@unique([code], map: "branch_code_unique")
+  @@map("branches")
+}

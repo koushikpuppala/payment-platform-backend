@@ -1,0 +1,29 @@
+// Makes a repeated create request safe. The same (user, scope, key) returns the stored result instead of creating
+// a second payment or refund. `requestHash` is the SHA 256 hex of the canonical request body, so the same key with
+// a different body is rejected. `resourceType` and `resourceId` point at what the first request created. They
+// are not a foreign key because the target table depends on the scope. Rows are removed after `expiresAt` (24 hours).
+model IdempotencyKey {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  scope        String
+  key          String
+  requestHash  String            @map("request_hash")
+  status       IdempotencyStatus @default(COMPLETED)
+  resourceType String?           @map("resource_type")
+  resourceId   String?           @map("resource_id") @db.Uuid
+  expiresAt    DateTime          @map("expires_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, scope, key], map: "idempotency_key_user_id_scope_key_unique")
+  @@index([expiresAt], map: "idempotency_key_expires_at_index")
+  @@map("idempotency_keys")
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS @map("in_progress")
+  COMPLETED   @map("completed")
+}

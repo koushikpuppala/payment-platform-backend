@@ -1,0 +1,29 @@
+// The record that a refund cancelled part of a sale. A refund moves money from allocated to credited on its invoice,
+// so the amount due never rises and an invoice never reopens. At most one per refund (unique refund_id), numbered by
+// a Postgres sequence (gaps after a rollback are accepted). Excess refunds issue none.
+// The key (refundId, invoiceId, currency, amountMinor) -> refunds (id, invoiceId, currency, allocationReversedMinor)
+// copies the refund's invoice, currency and reversed amount, and makes any other value impossible.
+// CHECK (hand written in the `payments` migration): amount_minor > 0.
+// TRIGGER (hand written in the `refund_integrity` migration, invisible to Prisma and to the drift check):
+// `credit_notes_refund_succeeded`, before insert or update of refund_id, raises 23514 unless the refund is `succeeded`.
+// The refund `refunds_status_final` trigger then keeps it succeeded, so there is no race.
+model CreditNote {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  number      Int      @default(autoincrement())
+  invoiceId   String   @map("invoice_id") @db.Uuid
+  refundId    String   @map("refund_id") @db.Uuid
+  currency    Currency
+  amountMinor BigInt   @map("amount_minor")
+  issuedAt    DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  refund  Refund  @relation(fields: [refundId, invoiceId, currency, amountMinor], references: [id, invoiceId, currency, allocationReversedMinor], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([number], map: "credit_note_number_unique")
+  @@unique([refundId], map: "credit_note_refund_id_unique")
+  @@index([invoiceId], map: "credit_note_invoice_id_index")
+  @@map("credit_notes")
+}

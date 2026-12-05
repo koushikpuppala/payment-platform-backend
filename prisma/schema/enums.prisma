@@ -1,0 +1,15 @@
+// Enums shared by more than one model. An enum used by one model sits in that model's file.
+// The Postgres labels are lower case (the @map), the Prisma names are upper case, like AuditAction.
+
+// The currencies a money column may hold. A money column always has its currency on the same row.
+enum Currency {
+  INR
+  USD
+}
+
+// The payment providers. Spec 0001 calls this the provider, the column is named `gateway`.
+enum Gateway {
+  STRIPE   @map("stripe")
+  RAZORPAY @map("razorpay")
+  CASHFREE @map("cashfree")
+}

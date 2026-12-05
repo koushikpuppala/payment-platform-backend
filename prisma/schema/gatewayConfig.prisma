@@ -1,0 +1,19 @@
+// Which gateways are on and how much traffic each gets (weighted routing, row 17). One row per gateway. Holds flags
+// and weights only, never credentials: keys live in environment variables.
+// CHECKs (hand written in the `operations` migration): weight BETWEEN 0 AND 100, NOT enabled OR weight > 0.
+model GatewayConfig {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  gateway     Gateway
+  enabled     Boolean
+  weight      Int
+  updatedById String? @map("updated_by_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([gateway], map: "gateway_config_gateway_unique")
+  @@index([updatedById], map: "gateway_config_updated_by_id_index")
+  @@map("gateway_configs")
+}

@@ -1,0 +1,14 @@
+// A granular permission such as `payments.reconcile`. The list of keys is seeded by the permissions work (row 10).
+model Permission {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  key         String
+  description String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rolePermissions RolePermission[]
+
+  @@unique([key], map: "permission_key_unique")
+  @@map("permissions")
+}

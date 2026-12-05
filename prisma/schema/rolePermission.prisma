@@ -1,0 +1,16 @@
+// Which permissions a role holds.
+model RolePermission {
+  id           String @id @default(uuid(7)) @db.Uuid
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([roleId, permissionId], map: "role_permission_role_id_permission_id_unique")
+  @@index([permissionId], map: "role_permission_permission_id_index")
+  @@map("role_permissions")
+}

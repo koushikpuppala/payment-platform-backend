@@ -1,0 +1,22 @@
+// How a gateway has been doing lately, kept by the routing and health code (row 17). One row per gateway.
+model GatewayHealth {
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  gateway             Gateway
+  status              GatewayHealthStatus @default(HEALTHY)
+  consecutiveFailures Int                 @default(0) @map("consecutive_failures")
+  lastSuccessAt       DateTime?           @map("last_success_at") @db.Timestamptz(3)
+  lastFailureAt       DateTime?           @map("last_failure_at") @db.Timestamptz(3)
+  lastErrorCode       String?             @map("last_error_code")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([gateway], map: "gateway_health_gateway_unique")
+  @@map("gateway_health")
+}
+
+enum GatewayHealthStatus {
+  HEALTHY  @map("healthy")
+  DEGRADED @map("degraded")
+  DOWN     @map("down")
+}

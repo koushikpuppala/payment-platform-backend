@@ -1,0 +1,16 @@
+// The branches a staff member works in.
+model UserBranch {
+  id       String @id @default(uuid(7)) @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  branchId String @map("branch_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, branchId], map: "user_branch_user_id_branch_id_unique")
+  @@index([branchId], map: "user_branch_branch_id_index")
+  @@map("user_branches")
+}
