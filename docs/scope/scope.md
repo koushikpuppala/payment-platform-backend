@@ -21,7 +21,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 2 | Coding standards and tooling | Foundation | done |
 | 3 | Payment data model | Foundation | in-progress |
 | 4 | API contract and conventions | Foundation | done |
-| 5 | Design system and UI foundation | Foundation | planned |
+| 5 | Design system and UI foundation | Foundation | done |
 | 6 | Email and password sign in | Slice 1 | planned |
 | 7 | Customer invoices | Slice 1 | planned |
 | 8 | Pay an invoice through Stripe | Slice 1 | planned |
@@ -91,10 +91,19 @@ The shared rules for the two repos: `/api/v1`, error format, pagination, idempot
 - [x] Test it: `/test API contract and conventions`
 Spec [0003](../specs/0003-api-contract-conventions/index.md) · code in backend `src/common/` (errors, openapi, pipes, guards), `src/modules/auditLog/`, `openapi.json`; frontend `src/lib/apiClient.ts`, `src/lib/apiCall.ts`, `src/actions/auditLog/`, `openapi.json`
 
-### 5. Design system and UI foundation · needs a decision
-Visual direction, tokens, base components and the three layouts (customer, staff, admin). Starts from your Stitch export. The template has only a button, a text field and a toast, so tables, badges, cards, selects, dialogs, pagination and a navigation shell are new. Frontend.
-**Done when:** `design.md` and the colour tokens in `globals.css` match the Stitch designs, the base components handle focus and keyboard, and the three layouts render responsively.
-- [ ] Design it (spec): `/architect design system and UI foundation` (needs your Stitch export first)
+### 5. Design system and UI foundation · done
+Visual direction, tokens in Light, Dark and System modes with a theme switch, base components and the three layouts (customer, staff, admin). Starts from a written `design.md`, and you approve the ten screens (five light, five dark) in the `/design` gallery at two review points. Stitch is optional reference only. Built on Headless UI with custom components, plus a fourth small sign in layout. The template has only a button, a text field and a toast, so tables, badges, cards, selects, dialogs, pagination and a navigation shell are new. Frontend.
+**Done when:** `design.md` and the colour tokens in `globals.css` match each other in both light and dark and you have approved the ten gallery screens, the theme switch applies the saved choice before first paint, the base components handle focus and keyboard, and the three layouts render responsively.
+- [x] Design it (spec): `/architect design system and UI foundation`
+- [x] Build it: `/develop design system and UI foundation`
+  - [x] Design direction, tokens in both modes, theme script and switch, contrast and scan tests, Button and the first gallery page, review point A (you approve the component sheet in light and dark) (AC-1 to AC-6, AC-11, AC-12, AC-15, AC-16)
+  - [x] Money and status formatting, form controls and overlays (AC-4 to AC-7, AC-12, AC-16)
+  - [x] Feedback parts, table primitives and the four shells with the theme switch, review point B (you approve the four shells in light and dark) (AC-1, AC-5, AC-8, AC-9, AC-15, AC-16)
+  - [x] List query parser and the ported data table (AC-5, AC-10, AC-14)
+  - [x] Full gallery checks in both modes, no flash and reduced motion checks, docs and AGENTS.md updates (AC-8, AC-9, AC-11, AC-13, AC-15, AC-16)
+- [x] Verify it: `/check verify design system and UI foundation`
+- [x] Test it: `/test design system and UI foundation`
+Spec [0004](../specs/0004-design-system-ui-foundation/index.md) · code in `design.md`, `src/styles/globals.css`, `src/constants/theme.ts`, `src/lib/theme.ts`, `src/components/ui/` (incl. `dataTable/`), `src/components/shells/`, `src/components/design/`, `src/app/(customer|staff|admin|auth)/layout.tsx`, `src/app/design/`, `src/validations/listQuery.ts`
 
 ## Slice 1: Pay one invoice, end to end
 
