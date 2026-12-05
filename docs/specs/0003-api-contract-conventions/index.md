@@ -1,7 +1,7 @@
 # 0003. API contract and conventions
 
 **Date**: 2026-12-05
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

@@ -42,3 +42,21 @@ _Steps derived from spec 0003 acceptance criteria. `/check verify` runs these; `
 - No application code changed since the second run (only new tests and scope ticks), so the live probes were not repeated. After the new tests: backend 150 unit and 177 e2e tests, frontend 52 tests, `check` and `typecheck` green in both repos.
 - The CI shell logic was re checked in throwaway repos: a clean `openapi.json` passes, a drifted one fails, a hand edited frontend copy fails, the same name backend branch is chosen when it exists, the default branch otherwise, and a hostile branch name ran nothing.
 - Still open: no pull request exists and the branches are not pushed, so the two CI steps have not run on real CI. They stay unticked.
+
+## Fourth run (/check verify, 2026-12-05, first real pull requests)
+- Backend pull request 1: the `OpenAPI document is up to date` step ran on real CI and passed (the job `Lint, types, build and unit tests` and `API tests` are green too). The failing case (a changed DTO without regenerating) was only shown locally, so that step stays unticked.
+- Frontend pull request 1: the job stopped at `Check out the backend` ("Not Found"), because the secret `BACKEND_REPO_READ_TOKEN` does not exist yet. So `openapi.json matches the backend's` and the generated types check were skipped, not run.
+- CodeQL and `Review dependency changes` fail in both repos because code scanning and the dependency graph are not enabled in the repository settings (not caused by this change).
+
+## Fifth run (/check verify, 2026-12-05, after the deploy key)
+- Frontend pull request 1, on real CI: `Check out the backend`, `Use the backend branch with the same name`, `openapi.json matches the backend's` and `Generated API types are up to date` all pass, and so do type check, build and unit tests.
+- The first attempt failed on the type check, because CI checks the backend out into `backend/` and `tsconfig.json` picked its source up. Fixed by excluding `backend` in `tsconfig.json` and `biome.json`.
+- Only the passing case of both CI steps has run on real CI. The failing cases (a drifted `openapi.json`) were shown in throwaway repos, so those two lines stay unticked.
+- CodeQL and `Review dependency changes` still fail: both repos are private and need GitHub Advanced Security for them.
+
+## Sixth run (/check verify, 2026-12-05, after both pull requests were green)
+- Re ran everything: backend `check`, `typecheck`, `test` (150), `test:e2e` (177); frontend `check`, `typecheck`, `test` (52), `build`. Offline generator twice: identical bytes, equal to the committed `openapi.json`. Frontend copy equals the backend's, and `api:generate` gives no diff against the committed types.
+- Live backend plus API key, `SWAGGER_ENABLED=false`, production (default and `true`), `THROTTLE_LIMIT=2` and unreachable database instances: all AC-1, AC-4 and AC-5 probes matched the spec. Swagger opened in Edge with no console warnings. The frontend loader gave `ok: true` against the live backend and `NETWORK_ERROR` when unreachable.
+- Real CI on both pull requests: the backend `OpenAPI document is up to date` step and the frontend `openapi.json matches the backend's` and generated types steps pass.
+- Verdict PASS. The failing case of both CI steps (a drifted `openapi.json`) was shown in throwaway repos with the same shell lines (exit 1), not on a real pull request, so those two lines stay unticked.
+- CodeQL and `Review dependency changes` fail in both repos because both are private without GitHub Advanced Security. Not part of this contract.

@@ -20,7 +20,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | Stack, repos and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | done |
 | 3 | Payment data model | Foundation | in-progress |
-| 4 | API contract and conventions | Foundation | in-progress |
+| 4 | API contract and conventions | Foundation | done |
 | 5 | Design system and UI foundation | Foundation | planned |
 | 6 | Email and password sign in | Slice 1 | planned |
 | 7 | Customer invoices | Slice 1 | planned |
@@ -77,17 +77,17 @@ All the required entities with their constraints: users, roles, permissions, rol
 - [x] Document it: `/document payment data model`
 Spec [0002](../specs/0002-payment-data-model/index.md) · code in `prisma/`
 
-### 4. API contract and conventions · in-progress
+### 4. API contract and conventions · done
 The shared rules for the two repos: `/api/v1`, error format, pagination, idempotency key header, validation failure shape, the OpenAPI document as the contract (a committed `openapi.json` snapshot with a CI drift check in both repos), and how the frontend gets typed access. CORS stays as it is, because the browser never calls the backend. Backend and frontend.
 **Done when:** the OpenAPI document is served by the backend, includes the error and pagination shapes, and the frontend can call one documented endpoint with a typed client.
 - [x] Design it (spec): `/architect API contract and conventions`
-- [ ] Build it: `/develop API contract and conventions`
+- [x] Build it: `/develop API contract and conventions`
   - [x] Spike and thin thread: generator without a database, Swagger routes, typed client and the audit log loader (AC-1 to AC-3, AC-8)
   - [x] Error contract on the backend and error mapping on the frontend (AC-3, AC-4, AC-8)
   - [x] List, idempotency and money rules (AC-5 to AC-7)
-  - [ ] CI drift checks in both repos (AC-9)
+  - [x] CI drift checks in both repos (AC-9)
   - [x] Contract tests and API conventions docs (AC-10, AC-11)
-- [ ] Verify it: `/check verify API contract and conventions`
+- [x] Verify it: `/check verify API contract and conventions`
 - [x] Test it: `/test API contract and conventions`
 Spec [0003](../specs/0003-api-contract-conventions/index.md) · code in backend `src/common/` (errors, openapi, pipes, guards), `src/modules/auditLog/`, `openapi.json`; frontend `src/lib/apiClient.ts`, `src/lib/apiCall.ts`, `src/actions/auditLog/`, `openapi.json`
 
