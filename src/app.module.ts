@@ -9,6 +9,7 @@ import { BranchModule } from './modules/branches/branch.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 import { GatewaysModule } from './modules/gateways/gateways.module.js'
 import { InvoiceModule } from './modules/invoices/invoice.module.js'
+import { OutboxModule } from './modules/outbox/outbox.module.js'
 import { PaymentModule } from './modules/payments/payment.module.js'
 import { UserModule } from './modules/users/user.module.js'
 import { WebhookModule } from './modules/webhooks/webhook.module.js'
@@ -31,6 +32,7 @@ import { RedisModule } from './redis/redis.module.js'
 		PaymentModule,
 		WebhookModule,
 		BranchModule,
+		OutboxModule,
 		UserModule,
 	],
 })

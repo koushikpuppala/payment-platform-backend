@@ -1353,6 +1353,121 @@
 				],
 				"type": "object"
 			},
+			"OutboxEvent": {
+				"properties": {
+					"aggregateId": {
+						"type": "string"
+					},
+					"aggregateType": {
+						"example": "payment_attempt",
+						"type": "string"
+					},
+					"attempts": {
+						"type": "integer"
+					},
+					"availableAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"lastError": {
+						"example": "provider_error",
+						"nullable": true,
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/OutboxStatus"
+							}
+						]
+					},
+					"type": {
+						"example": "payment.reconcile",
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"type",
+					"aggregateType",
+					"aggregateId",
+					"status",
+					"attempts",
+					"lastError",
+					"createdAt",
+					"availableAt"
+				],
+				"type": "object"
+			},
+			"OutboxEventPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/OutboxEvent"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
+			"OutboxStatus": {
+				"enum": [
+					"PENDING",
+					"SENT",
+					"DEAD"
+				],
+				"type": "string"
+			},
 			"PaginationMeta": {
 				"properties": {
 					"limit": {
@@ -4349,6 +4464,239 @@
 				"summary": "Get one of my invoices",
 				"tags": [
 					"Invoices"
+				]
+			}
+		},
+		"/api/v1/outbox": {
+			"get": {
+				"description": "Newest first. Filter with `status`, for example `DEAD`. Never the payload.",
+				"operationId": "Outbox_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "-createdAt",
+							"enum": [
+								"createdAt",
+								"availableAt",
+								"attempts",
+								"-createdAt",
+								"-availableAt",
+								"-attempts"
+							],
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "status",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/OutboxStatus"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OutboxEventPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "List background jobs",
+				"tags": [
+					"Outbox"
+				],
+				"x-paginated": true
+			}
+		},
+		"/api/v1/outbox/{id}/requeue": {
+			"post": {
+				"description": "Only a dead job. It runs again with a clean attempt count.",
+				"operationId": "Outbox_requeue",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Requeue a dead job",
+				"tags": [
+					"Outbox"
 				]
 			}
 		},
