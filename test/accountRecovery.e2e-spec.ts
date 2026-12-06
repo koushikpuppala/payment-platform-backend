@@ -381,7 +381,8 @@ describe('Account recovery and session security (e2e)', () => {
 				.post('/api/v1/auth/change-password')
 				.send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD })
 
-			expect(answer.status).toBe(422)
+			expect(answer.status).toBe(429)
+			expect(answer.body.code).toBe('RATE_LIMITED')
 
 			clock.advanceSeconds(16 * MINUTE)
 			await login(PASSWORD).expect(200)
