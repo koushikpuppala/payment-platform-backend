@@ -163,6 +163,9 @@ describe('Outbox and worker (e2e)', () => {
 		expect(JSON.stringify(list.body)).not.toContain('"amount"')
 
 		await withBearer(app, tokens.admin).post(`/api/v1/outbox/${dead.id}/requeue`).expect(200)
+		expect(await db.auditLog.count({ where: { entity: 'outbox_event', entityId: dead.id } })).toBe(
+			1,
+		)
 		failWith = null
 
 		expect((await worker.runOnce()).sent).toBe(1)
@@ -209,8 +212,12 @@ describe('Outbox and worker (e2e)', () => {
 		expect((await worker.runOnce()).sent).toBe(1)
 	})
 
-	it('shows jobs to staff and admin only, and refuses customers', async () => {
-		await withBearer(app, tokens.staff).get('/api/v1/outbox').expect(200)
+	it('shows jobs to admin only, and refuses staff and customers', async () => {
+		await withBearer(app, tokens.admin).get('/api/v1/outbox').expect(200)
+		await withBearer(app, tokens.staff).get('/api/v1/outbox').expect(403)
+		await withBearer(app, tokens.staff)
+			.post('/api/v1/outbox/0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10/requeue')
+			.expect(403)
 		await withBearer(app, tokens.customer).get('/api/v1/outbox').expect(403)
 		await withBearer(app, tokens.customer)
 			.post('/api/v1/outbox/0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10/requeue')

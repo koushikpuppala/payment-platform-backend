@@ -26,8 +26,8 @@ Every route and who may call it. Generated from the controllers when this page w
 | PUT | `/api/v1/gateways/:gateway` | gateways.manage |
 | GET | `/api/v1/invoices` | invoices.read |
 | GET | `/api/v1/invoices/:id` | invoices.read |
-| GET | `/api/v1/outbox` | payments.reconcile |
-| POST | `/api/v1/outbox/:id/requeue` | payments.reconcile |
+| GET | `/api/v1/outbox` | gateways.manage |
+| POST | `/api/v1/outbox/:id/requeue` | gateways.manage (audited) |
 | GET | `/api/v1/payments` | payments.read |
 | POST | `/api/v1/payments` | payments.create |
 | GET | `/api/v1/payments/:id` | payments.read |

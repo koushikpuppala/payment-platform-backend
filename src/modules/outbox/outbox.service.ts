@@ -7,6 +7,8 @@ import { toOrderBy } from '../../common/utils/sort.js'
 import { DatabaseService } from '../../database/database.service.js'
 import type { OutboxStatus, Prisma } from '../../generated/prisma/client.js'
 import type { Paginated } from '../../types/api.js'
+import type { AuthContext } from '../../types/auth.js'
+import { AuditLogService } from '../auditLog/auditLog.service.js'
 import type { OutboxEntry, OutboxHandler } from '../../types/outbox.js'
 import type { OutboxEventDto } from './dto/outboxEvent.dto.js'
 import type { QueryOutboxDto } from './dto/queryOutbox.dto.js'
@@ -23,6 +25,7 @@ export class OutboxService {
 		private readonly db: DatabaseService,
 		private readonly clock: Clock,
 		private readonly pagination: PaginationService,
+		private readonly audit: AuditLogService,
 	) {}
 
 	/** Writes one row inside the caller's transaction. The request id is kept, so a log line can be traced to its job. */
@@ -78,13 +81,26 @@ export class OutboxService {
 		)
 	}
 
-	/** Puts a dead row back in the queue with a clean count. Only a dead row can be requeued. */
-	async requeue(id: string): Promise<void> {
-		const changed = await this.db.outboxEvent.updateMany({
-			where: { id, status: 'DEAD' },
-			data: { status: 'PENDING', attempts: 0, lastError: null, availableAt: this.clock.now() },
-		})
+	/** Puts a dead row back in the queue with a clean count, and records who did it. Only a dead row can be requeued. */
+	async requeue(id: string, auth: AuthContext): Promise<void> {
+		await this.audit.recordChange(
+			async tx => {
+				const changed = await tx.outboxEvent.updateMany({
+					where: { id, status: 'DEAD' },
+					data: { status: 'PENDING', attempts: 0, lastError: null, availableAt: this.clock.now() },
+				})
 
-		if (changed.count === 0) throw new AppException('NOT_FOUND', 'No dead job with this id.')
+				if (changed.count === 0) throw new AppException('NOT_FOUND', 'No dead job with this id.')
+
+				return null
+			},
+			() => ({
+				action: 'UPDATE',
+				entity: 'outbox_event',
+				entityId: id,
+				oldData: { status: 'DEAD' },
+				newData: { status: 'PENDING', requeuedBy: auth.userId },
+			}),
+		)
 	}
 }

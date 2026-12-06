@@ -10,8 +10,8 @@ import { OutboxService } from './outbox.service.js'
 const CONTEXT = 'OutboxWorker'
 const BASE_DELAY_MS = 30_000
 const MAX_DELAY_MS = 15 * 60_000
-// A claimed row is leased for this long: longer than a whole batch of slow provider calls, so it is not claimed twice. If the worker dies mid job, the row simply comes due again.
-const LEASE_MS = 5 * 60_000
+// The least a claimed row is leased for. The real lease is longer when the settings allow a slower batch.
+const MIN_LEASE_MS = 5 * 60_000
 
 /**
  * Runs the rows of the outbox (spec 0008 C-AC-2). A pass claims due rows with `FOR UPDATE SKIP LOCKED` and pushes their
@@ -73,7 +73,12 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
 
 	private async claim(): Promise<OutboxEvent[]> {
 		const now = this.clock.now()
-		const lease = new Date(now.getTime() + LEASE_MS)
+		// One whole batch of calls that all run to the provider timeout, doubled, and never under the floor.
+		const leaseMs = Math.max(
+			MIN_LEASE_MS,
+			this.config.outboxBatch * this.config.gatewayTimeoutMs * 2,
+		)
+		const lease = new Date(now.getTime() + leaseMs)
 
 		return this.db.$queryRaw<OutboxEvent[]>`
 			UPDATE outbox_events SET available_at = ${lease}::timestamptz
