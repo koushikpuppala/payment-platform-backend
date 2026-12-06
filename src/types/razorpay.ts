@@ -26,7 +26,7 @@ export type RazorpayWebhookBody = {
 }
 
 /** The payments of a payment link, as Razorpay lists them. */
-export type RazorpayLinkPayment = { payment_id?: string }
+export type RazorpayLinkPayment = { payment_id?: string; status?: string }
 
 /** An error the Razorpay SDK rejects with: its HTTP status. */
 export type RazorpayError = { statusCode?: number }

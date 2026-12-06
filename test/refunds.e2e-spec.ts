@@ -172,7 +172,7 @@ describe('Refunds (e2e)', () => {
 			refundId: created.id,
 		})
 
-		// The same event again, and a late opposite answer, change nothing.
+		// The same event again, and a late opposite answer, change nothing. The late failure is flagged for a person.
 		await postWebhook(app, event.body, event.header).expect(200)
 
 		const late = refundEvent({ id: created.id, amount: 20_000, status: 'failed' })
@@ -183,7 +183,36 @@ describe('Refunds (e2e)', () => {
 			(await db.paymentEvent.findMany({ orderBy: { receivedAt: 'asc' } }))
 				.map(e => e.outcome)
 				.slice(-2),
-		).toEqual(['APPLIED', 'STALE'])
+		).toEqual(['APPLIED', 'FAILED'])
+		expect(
+			(await db.paymentEvent.findMany({ orderBy: { receivedAt: 'asc' } })).at(-1)?.processingError,
+		).toBe('refund_reversed_after_success')
+		expect(await db.refund.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({
+			status: 'SUCCEEDED',
+		})
+	})
+
+	it.each([
+		['has no amount', { amount: null }],
+		['has another amount', { amount: 19_999 }],
+		['has another currency', { amount: 20_000, currency: 'usd' }],
+	] as const)('leaves the refund pending when a refund event %s', async (_name, change) => {
+		const created = (await refund(20_000).expect(201)).body.result
+
+		await worker.runOnce()
+
+		const event = refundEvent({ id: created.id, status: 'succeeded', ...change })
+
+		await postWebhook(app, event.body, event.header).expect(200)
+
+		expect(await db.refund.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({
+			status: 'PENDING',
+		})
+		expect(
+			await db.paymentEvent.findFirstOrThrow({ orderBy: { receivedAt: 'desc' } }),
+		).toMatchObject({ outcome: 'FAILED', processingError: 'amount_mismatch' })
+		expect(await db.creditNote.count()).toBe(0)
+		await assertCountersConsistent(db)
 	})
 
 	it('settles in one step when the provider answers succeeded at once', async () => {

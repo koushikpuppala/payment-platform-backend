@@ -80,7 +80,10 @@ export class RazorpayAdapter implements GatewayAdapter {
 	async createRefund(input: CreateRefundInput): Promise<RefundAnswer> {
 		const link = await this.client.paymentLink.fetch(input.providerReference)
 		const payments = link.payments as unknown as RazorpayLinkPayment[] | null
-		const paymentId = payments?.[0]?.payment_id
+		// A link can list failed tries too: refund the captured one only.
+		const paymentId = payments?.find(
+			row => row.status === 'captured' || row.status === undefined,
+		)?.payment_id
 
 		if (!paymentId) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
 
@@ -110,7 +113,14 @@ export class RazorpayAdapter implements GatewayAdapter {
 			const status = (error as RazorpayError).statusCode
 
 			if (status !== undefined && status >= 400 && status < 500)
-				return { providerRefundId: null, status: 'failed', failureCode: 'refund_refused' }
+				// A refusal of a retry can mean "this refund already exists": look again before calling it failed.
+				return (
+					(await this.existingRefund(paymentId, input.refundId)) ?? {
+						providerRefundId: null,
+						status: 'failed',
+						failureCode: 'refund_refused',
+					}
+				)
 
 			throw error
 		}
@@ -167,7 +177,7 @@ export class RazorpayAdapter implements GatewayAdapter {
 
 	// A refund of this payment made with our refund id (in the notes or as the receipt), if any.
 	private async existingRefund(paymentId: string, refundId: string): Promise<RefundAnswer | null> {
-		const list = await this.client.payments.fetchMultipleRefund(paymentId)
+		const list = await this.client.payments.fetchMultipleRefund(paymentId, { count: 100 })
 		const found = (list.items as unknown as RazorpayRefundEntity[]).find(
 			refund => refund.notes?.refund_id === refundId || refund.receipt === refundId,
 		)

@@ -162,6 +162,34 @@ describe('Retry and multiple attempts (e2e)', () => {
 		expect(await attempts()).toHaveLength(1)
 	})
 
+	it('closes the newer checkout when a late success for the older attempt pays the payment', async () => {
+		await pay().expect(201)
+
+		const [one] = await attempts()
+		const expired = checkoutEvent('checkout.session.expired', {
+			id: one?.providerReference as string,
+			attemptId: one?.id,
+			amountTotal: 50_000,
+		})
+
+		await postWebhook(app, expired.body, expired.header).expect(200)
+		await pay().expect(201)
+
+		const lateOld = checkoutEvent('checkout.session.completed', {
+			id: one?.providerReference as string,
+			attemptId: one?.id,
+			amountTotal: 50_000,
+		})
+
+		await postWebhook(app, lateOld.body, lateOld.header).expect(200)
+
+		const rows = await attempts()
+
+		expect(rows.map(a => a.status)).toEqual([AttemptStatus.SUCCEEDED, AttemptStatus.FAILED])
+		expect(rows[1]?.failureCode).toBe('payment_settled')
+		expect(await db.payment.findFirstOrThrow()).toMatchObject({ status: PaymentStatus.PAID })
+	})
+
 	it('records two successful attempts, allocates once, and keeps the rest as excess', async () => {
 		const first = await pay().expect(201)
 		const [one] = await attempts()
