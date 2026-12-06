@@ -131,7 +131,7 @@ Minimal customer, invoice, invoice item and service reference records (seeded), 
   - [x] Seed: demo branches, customers, invoices, the paid invoice's payment set, staff and admin, plus the first admin bootstrap (AC-5, AC-9)
   - [x] Backend: invoice list and detail with customer scope, tests, OpenAPI (AC-1 to AC-4, AC-6)
   - [x] Frontend: invoice list and detail pages, empty, error and not found states (AC-7, AC-8)
-- [ ] Verify it: `/check verify customer invoices`
+- [x] Verify it: `/check verify customer invoices`
 - [ ] Test it: `/test customer invoices`
 Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0001-customer-invoices](../specs/0006-invoicing-payments-access/0001-customer-invoices.md) · code in `src/modules/invoices/`, `src/seed.ts` (backend), `src/app/(customer)/invoices/` (frontend)
 
