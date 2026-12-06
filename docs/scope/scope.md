@@ -19,15 +19,15 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 |---|---------|-------|--------|
 | 1 | Stack, repos and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | done |
-| 3 | Payment data model | Foundation | in-progress |
+| 3 | Payment data model | Foundation | done |
 | 4 | API contract and conventions | Foundation | done |
 | 5 | Design system and UI foundation | Foundation | done |
-| 6 | Email and password sign in | Slice 1 | planned |
-| 7 | Customer invoices | Slice 1 | planned |
-| 8 | Pay an invoice through Stripe | Slice 1 | planned |
-| 9 | Verified webhook to invoice allocation | Slice 1 | planned |
-| 10 | Roles, permissions and ownership checks | Slice 2 | planned |
-| 11 | Branches and staff provisioning | Slice 2 | planned |
+| 6 | Email and password sign in | Slice 1 | in-progress |
+| 7 | Customer invoices | Slice 1 | in-progress |
+| 8 | Pay an invoice through Stripe | Slice 1 | in-progress |
+| 9 | Verified webhook to invoice allocation | Slice 1 | in-progress |
+| 10 | Roles, permissions and ownership checks | Slice 2 | in-progress |
+| 11 | Branches and staff provisioning | Slice 2 | in-progress |
 | 12 | Account recovery and session security | Slice 2 | planned |
 | 13 | Audit trail for security and payment events | Slice 2 | planned |
 | 14 | Staff payment search and failure review | Slice 2 | planned |
@@ -60,7 +60,7 @@ Capture conventions from the real scaffolded repos and adapt the template toolin
 **Done when:** each repo's `AGENTS.md` reflects the real stack, and lint, format and type check run clean in CI.
 - [x] Capture conventions and tooling choices: `/audit`, then `/develop tooling`
 
-### 3. Payment data model · in-progress · GA
+### 3. Payment data model · done · GA
 All the required entities with their constraints: users, roles, permissions, role permissions, branches, user branches, sessions, reset and verification tokens, customers, invoices, invoice items, service references, payments, payment attempts, payment events, allocations, refunds, gateway config, gateway health, outbox events and audit logs. Money in minor units. Backend.
 **Done when:** migrations apply from scratch, unique and check constraints enforce one allocation per payment and invoice pair, event and idempotency uniqueness, and no allocation beyond the amount due, and a constraint test proves each.
 - [x] Design it (spec): `/architect payment data model`
@@ -107,37 +107,91 @@ Spec [0004](../specs/0004-design-system-ui-foundation/index.md) · code in `desi
 
 ## Slice 1: Pay one invoice, end to end
 
-### 6. Email and password sign in · needs a decision · GA
+### 6. Email and password sign in · in-progress · GA
 Register as a customer, sign in, sign out and refresh the session with short lived access tokens and rotating refresh tokens in a sessions table. Replaces the template's placeholder API key guard. Backend and frontend, with a protected route in the UI.
 **Done when:** a customer can register, sign in, refresh and sign out; passwords use Argon2id; refresh tokens rotate and a reused one is rejected; the refresh token never reaches browser JavaScript; invalid credentials and unauthenticated calls are rejected and tested.
-- [ ] Design it (spec): `/architect email and password sign in`
+- [x] Design it (spec): `/architect email and password sign in`
+- [x] Build it: `/develop email and password sign in`
+  - [x] Thin thread: config, password and token services, register, sign in and `me`, the access token guard, trusted forwarded identity, and the first sign in page (AC-1 to AC-7, AC-11, AC-12, AC-14 to AC-17, AC-20)
+  - [x] Sessions that last and end safely: refresh, grace and reuse, logout, the `proxy.ts` refresh, the user menu and protected pages (AC-8 to AC-10, AC-15, AC-18, AC-19, AC-21, AC-22)
+  - [x] Abuse limits: the four named rate limits (AC-13)
+  - [x] Register page, accessibility and hardening: register form, show password button, leak tests, docs (AC-2, AC-5, AC-15, AC-17, AC-20, AC-22)
+  - [x] Review changes (spec update 2026-12-05): address key for rate limits (IPv6 /64), trusted proxy hop count, call time limit, repeats get no new refresh token, three way user lookup, `requireUser()` in each page (AC-13, AC-14, AC-18, AC-19, AC-21, AC-23)
+- [ ] Verify it: `/check verify email and password sign in`
+- [ ] Test it: `/test email and password sign in`
+- [ ] Review it (fresh model): `/check review email and password sign in`
+- [ ] Document it: `/document email and password sign in`
+Spec [0005](../specs/0005-email-password-sign-in/index.md) · code in `src/modules/auth/`, `src/common/auth/`, `src/common/guards/accessToken.guard.ts` (backend); `src/proxy.ts`, `src/actions/auth/`, `src/components/auth/`, `src/app/(auth)/` (frontend)
 
-### 7. Customer invoices
+### 7. Customer invoices · in-progress
 Minimal customer, invoice, invoice item and service reference records (seeded), and a customer's own invoice list and detail. Backend and frontend.
 **Done when:** a signed in customer sees only their own invoices and detail, another customer's invoice id returns not found, and empty and error states render.
+- [x] Design it (spec): `/architect scope rows 7 to 11 as one batch`
 - [ ] Build it: `/develop customer invoices`
+  - [ ] Seed: demo branches, customers, invoices, the paid invoice's payment set, staff and admin, plus the first admin bootstrap (AC-5, AC-9)
+  - [ ] Backend: invoice list and detail with customer scope, tests, OpenAPI (AC-1 to AC-4, AC-6)
+  - [ ] Frontend: invoice list and detail pages, empty, error and not found states (AC-7, AC-8)
+- [ ] Verify it: `/check verify customer invoices`
+- [ ] Test it: `/test customer invoices`
+Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0001-customer-invoices](../specs/0006-invoicing-payments-access/0001-customer-invoices.md) · code in `src/modules/invoices/`, `src/seed.ts` (backend), `src/app/(customer)/invoices/` (frontend)
 
-### 8. Pay an invoice through Stripe · needs a decision · GA
+### 8. Pay an invoice through Stripe · in-progress · GA
 The thinnest real payment thread. The customer starts a payment for an invoice, the backend creates one payment and one Stripe attempt through the common gateway interface, and the frontend shows checkout and a processing state. Idempotency key on creation. Status comes only from the backend, never from the redirect. Backend and frontend.
 **Done when:** a customer can pay an invoice in Stripe test mode, a repeated request with the same idempotency key returns the same payment, the attempt keeps gateway, provider reference, amount, currency, status and timestamps, and a gateway timeout is handled and tested.
-- [ ] Design it (spec): `/architect pay an invoice through Stripe`
+- [x] Design it (spec): `/architect pay an invoice through Stripe`
+- [ ] Build it: `/develop pay an invoice through Stripe`
+  - [ ] Gateway seam: adapter interface, timeout helper, fake adapter, in transaction audit call (AC-7, AC-9)
+  - [ ] Stripe adapter and `POST /payments` with idempotency, retry and stuck attempt handling (AC-1 to AC-7)
+  - [ ] Frontend Pay button and server action (AC-8)
+- [ ] Verify it: `/check verify pay an invoice through Stripe`
+- [ ] Test it: `/test pay an invoice through Stripe`
+- [ ] Review it (fresh model): `/check review pay an invoice through Stripe`
+- [ ] Document it: `/document pay an invoice through Stripe`
+Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0002-pay-invoice-stripe](../specs/0006-invoicing-payments-access/0002-pay-invoice-stripe.md) · code in `src/modules/payments/`, `src/modules/gateways/` (backend), `src/app/(customer)/invoices/` (frontend)
 
-### 9. Verified webhook to invoice allocation · needs a decision · GA
+### 9. Verified webhook to invoice allocation · in-progress · GA
 The core assignment workflow: accept a notification, verify the signature, store it durably, ignore duplicates, update the payment status in a transaction, and allocate to the invoice. The UI polls status until the backend confirms. Backend and frontend.
 **Done when:** a valid Stripe event marks the payment paid and allocates it; a duplicate, delayed or out of order event changes nothing wrongly; an invalid signature is rejected; allocation never exceeds the amount due; the customer sees the confirmed status; each case is tested.
-- [ ] Design it (spec): `/architect verified webhook to invoice allocation`
+- [x] Design it (spec): `/architect verified webhook to invoice allocation`
+- [ ] Build it: `/develop verified webhook to invoice allocation`
+  - [ ] Webhook route, signature check, store and process in one transaction (AC-1 to AC-3)
+  - [ ] Event rules: success, failure, late, duplicate, mismatch, allocation caps (AC-4 to AC-9)
+  - [ ] Payment status endpoint, status page and refresh polling (AC-10, AC-11)
+- [ ] Verify it: `/check verify verified webhook to invoice allocation`
+- [ ] Test it: `/test verified webhook to invoice allocation`
+- [ ] Review it (fresh model): `/check review verified webhook to invoice allocation`
+- [ ] Document it: `/document verified webhook to invoice allocation`
+Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0003-webhook-allocation](../specs/0006-invoicing-payments-access/0003-webhook-allocation.md) · code in `src/modules/webhooks/`, `src/modules/payments/` (backend), `src/app/(customer)/payments/` (frontend)
 
 ## Slice 2: Roles, staff and account safety
 
-### 10. Roles, permissions and ownership checks · needs a decision · GA
+### 10. Roles, permissions and ownership checks · in-progress · GA
 The three roles, granular permission ids, permission guards and resource level checks, seeded role permissions. Backend, with role aware navigation in the frontend.
 **Done when:** a customer cannot read another customer's invoice or payment, staff cannot change gateway routing, an admin can, unauthorized calls are rejected, and each is tested.
-- [ ] Design it (spec): `/architect roles, permissions and ownership checks`
+- [x] Design it (spec): `/architect roles, permissions and ownership checks`
+- [ ] Build it: `/develop roles, permissions and ownership checks`
+  - [ ] Permission seed, `@RequirePermission`, `PermissionGuard`, `permissions` on `AuthContext` (AC-1, AC-2)
+  - [ ] Scope service, replace the stand ins, gateways read route, fail closed scan (AC-3 to AC-6, AC-8)
+  - [ ] Frontend role aware pages and shells (AC-7)
+- [ ] Verify it: `/check verify roles, permissions and ownership checks`
+- [ ] Test it: `/test roles, permissions and ownership checks`
+- [ ] Review it (fresh model): `/check review roles, permissions and ownership checks`
+- [ ] Document it: `/document roles, permissions and ownership checks`
+Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0004-roles-permissions-ownership](../specs/0006-invoicing-payments-access/0004-roles-permissions-ownership.md) · code in `src/common/guards/`, `src/common/decorators/`, `src/common/auth/` (backend), `src/actions/auth/requireUser.ts` (frontend)
 
-### 11. Branches and staff provisioning · GA
+### 11. Branches and staff provisioning · in-progress · GA
 Branches, staff to branch assignment, and staff and admin accounts created only through an authorized admin workflow (no public sign up for those roles). Branch checks enforced on the backend. API only, screens are Deferred.
 **Done when:** an admin can create a staff user and assign branches by API, staff see only records in their branches, public registration cannot create staff or admin, and the branch rule is tested.
+- [x] Design it (spec): `/architect scope rows 7 to 11 as one batch`
 - [ ] Build it: `/develop branches and staff provisioning`
+  - [ ] Branches module (AC-4)
+  - [ ] Users module: create staff and admin, replace branches, list (AC-1 to AC-3, AC-5, AC-6)
+  - [ ] Audit rows, staff scope end to end, OpenAPI and frontend types (AC-7)
+- [ ] Verify it: `/check verify branches and staff provisioning`
+- [ ] Test it: `/test branches and staff provisioning`
+- [ ] Review it (fresh model): `/check review branches and staff provisioning`
+- [ ] Document it: `/document branches and staff provisioning`
+Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0005-branches-staff-provisioning](../specs/0006-invoicing-payments-access/0005-branches-staff-provisioning.md) · code in `src/modules/branches/`, `src/modules/users/` (backend)
 
 ### 12. Account recovery and session security · GA
 Email verification, forgot and reset password, change password, session revocation, sign out from all devices, account status, login attempt protection and auth rate limits. Basic forms in the frontend. Backend and frontend.
@@ -230,6 +284,8 @@ Out of scope for the current build pass, kept so the plan stays honest.
 - **Staff dashboard, customer lookup and invoice lookup screens**: payment search covers the core need
 - **Customer dashboard, change password and session management screens**: the invoice list is the landing page
 - **Automatic health based gateway exclusion tuning**: health is recorded and shown, thresholds can wait · needs a decision
+- **Per user rate limits and a shared rate limit store**: row 6 limits by client IP and keeps counts in memory, so more than one backend instance needs a shared store · from spec 0005
+- **A name for staff and admin users**: the user menu shows their email until a name column exists · from spec 0005
 
 ## Legend
 
