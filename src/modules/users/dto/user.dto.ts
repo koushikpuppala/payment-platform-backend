@@ -2,6 +2,7 @@ import { ApiProperty, ApiSchema } from '@nestjs/swagger'
 import { Transform, type TransformFnParams } from 'class-transformer'
 import {
 	ArrayMaxSize,
+	IsEnum,
 	ArrayUnique,
 	IsArray,
 	IsEmail,
@@ -97,4 +98,12 @@ export class ReplaceUserBranchesDto {
 	@ArrayUnique()
 	@IsUUID('all', { each: true })
 	branchIds!: string[]
+}
+
+/** The body of `PATCH /api/v1/users/:id/status`. */
+@ApiSchema({ name: 'UpdateUserStatusRequest' })
+export class UpdateUserStatusDto {
+	@ApiProperty({ enum: UserStatus, enumName: 'UserStatus' })
+	@IsEnum(UserStatus)
+	status!: UserStatus
 }

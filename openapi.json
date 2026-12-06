@@ -207,6 +207,11 @@
 						"format": "email",
 						"type": "string"
 					},
+					"emailVerified": {
+						"description": "True once the email address was verified. An unverified user can still sign in and pay.",
+						"example": false,
+						"type": "boolean"
+					},
 					"id": {
 						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
 						"format": "uuid",
@@ -228,7 +233,8 @@
 					"id",
 					"email",
 					"role",
-					"name"
+					"name",
+					"emailVerified"
 				],
 				"type": "object"
 			},
@@ -392,6 +398,28 @@
 				],
 				"type": "object"
 			},
+			"ChangePasswordRequest": {
+				"properties": {
+					"currentPassword": {
+						"format": "password",
+						"maxLength": 128,
+						"minLength": 1,
+						"type": "string"
+					},
+					"newPassword": {
+						"description": "12 to 128 characters. It must differ from the current password.",
+						"format": "password",
+						"maxLength": 128,
+						"minLength": 12,
+						"type": "string"
+					}
+				},
+				"required": [
+					"currentPassword",
+					"newPassword"
+				],
+				"type": "object"
+			},
 			"CreateBranchRequest": {
 				"properties": {
 					"code": {
@@ -480,6 +508,7 @@
 					"IDEMPOTENCY_KEY_REQUIRED",
 					"IDEMPOTENCY_KEY_INVALID",
 					"WEBHOOK_SIGNATURE_INVALID",
+					"TOKEN_INVALID",
 					"UNAUTHORIZED",
 					"INVALID_CREDENTIALS",
 					"INVALID_REFRESH_TOKEN",
@@ -491,12 +520,14 @@
 					"EMAIL_TAKEN",
 					"IDEMPOTENCY_KEY_IN_FLIGHT",
 					"INVOICE_NOT_PAYABLE",
+					"EMAIL_ALREADY_VERIFIED",
 					"BRANCH_INACTIVE",
 					"PAYLOAD_TOO_LARGE",
 					"UNSUPPORTED_MEDIA_TYPE",
 					"UNPROCESSABLE",
 					"IDEMPOTENCY_KEY_REUSED",
 					"ROLE_NOT_ALLOWED",
+					"CURRENT_PASSWORD_WRONG",
 					"RATE_LIMITED",
 					"INTERNAL_ERROR",
 					"GATEWAY_ERROR",
@@ -577,6 +608,20 @@
 				"required": [
 					"field",
 					"message"
+				],
+				"type": "object"
+			},
+			"ForgotPasswordRequest": {
+				"properties": {
+					"email": {
+						"example": "asha@example.com",
+						"format": "email",
+						"maxLength": 254,
+						"type": "string"
+					}
+				},
+				"required": [
+					"email"
 				],
 				"type": "object"
 			},
@@ -1643,6 +1688,27 @@
 				],
 				"type": "object"
 			},
+			"ResetPasswordRequest": {
+				"properties": {
+					"password": {
+						"description": "12 to 128 characters, counted as Unicode code points. Not trimmed.",
+						"format": "password",
+						"maxLength": 128,
+						"minLength": 12,
+						"type": "string"
+					},
+					"token": {
+						"description": "The token from the mailed link. It works once.",
+						"maxLength": 200,
+						"type": "string"
+					}
+				},
+				"required": [
+					"token",
+					"password"
+				],
+				"type": "object"
+			},
 			"SessionTokens": {
 				"properties": {
 					"accessToken": {
@@ -1673,6 +1739,19 @@
 				],
 				"type": "object"
 			},
+			"TokenRequest": {
+				"properties": {
+					"token": {
+						"description": "The token from the mailed link. It works once.",
+						"maxLength": 200,
+						"type": "string"
+					}
+				},
+				"required": [
+					"token"
+				],
+				"type": "object"
+			},
 			"UpdateBranchRequest": {
 				"properties": {
 					"active": {
@@ -1684,6 +1763,21 @@
 						"type": "string"
 					}
 				},
+				"type": "object"
+			},
+			"UpdateUserStatusRequest": {
+				"properties": {
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/UserStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"status"
+				],
 				"type": "object"
 			},
 			"UserStatus": {
@@ -2000,6 +2094,194 @@
 				"x-paginated": true
 			}
 		},
+		"/api/v1/auth/change-password": {
+			"post": {
+				"description": "Ends every other session and keeps this one. A wrong current password answers `CURRENT_PASSWORD_WRONG` and counts toward the account lock.",
+				"operationId": "Account_changePassword",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ChangePasswordRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Change my password",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/forgot-password": {
+			"post": {
+				"description": "Always answers 200 with the same body, whether or not the address has an account. The mail is sent after the answer.",
+				"operationId": "Account_forgotPassword",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ForgotPasswordRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Ask for a password reset mail",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
 		"/api/v1/auth/login": {
 			"post": {
 				"description": "Works for every role. A wrong password and an unknown email give the same `INVALID_CREDENTIALS` answer.",
@@ -2177,6 +2459,83 @@
 					}
 				},
 				"summary": "Sign out",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/logout-all": {
+			"post": {
+				"description": "Ends every live session of the user, this one included.",
+				"operationId": "Account_logoutAll",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Sign out of every device",
 				"tags": [
 					"Auth"
 				]
@@ -2445,6 +2804,265 @@
 					}
 				},
 				"summary": "Register a customer",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/reset-password": {
+			"post": {
+				"description": "Uses the token once, sets the password, clears any lock and ends every session of the user. It does not sign anyone in.",
+				"operationId": "Account_resetPassword",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ResetPasswordRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Choose a new password from a reset link",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/verify-email": {
+			"post": {
+				"description": "Uses the token from the mailed link once. An unknown, used, expired or replaced token answers `TOKEN_INVALID`.",
+				"operationId": "Account_verifyEmail",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TokenRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Verify an email address",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/verify-email/resend": {
+			"post": {
+				"description": "For the signed in user. The older link stops working. At most 3 an hour. An already verified address answers `EMAIL_ALREADY_VERIFIED`.",
+				"operationId": "Account_resend",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Send the verification mail again",
 				"tags": [
 					"Auth"
 				]
@@ -3720,6 +4338,112 @@
 					}
 				],
 				"summary": "Replace a staff user's branches",
+				"tags": [
+					"Users"
+				]
+			}
+		},
+		"/api/v1/users/{id}/status": {
+			"patch": {
+				"description": "Suspending ends every session of the user at once. You cannot change your own status or suspend the last active admin. A customer id answers 404.",
+				"operationId": "User_setStatus",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UpdateUserStatusRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ManagedUserEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Suspend or reactivate a staff or admin user",
 				"tags": [
 					"Users"
 				]

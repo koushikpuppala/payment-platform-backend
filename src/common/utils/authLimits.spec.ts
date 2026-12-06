@@ -21,12 +21,25 @@ describe('AUTH_LIMITS', () => {
 		expect(AUTH_LIMITS.refresh.limit).toBeGreaterThan(30)
 	})
 
-	it('names exactly the four limits the @AuthThrottle marker accepts', () => {
+	it('allows the account recovery limits of spec 0007 child 0002 AC-10', () => {
+		expect(AUTH_LIMITS.forgotIp).toEqual({ limit: 5, ttl: 15 * MINUTE })
+		expect(AUTH_LIMITS.forgotEmail).toEqual({ limit: 3, ttl: 60 * MINUTE })
+		expect(AUTH_LIMITS.resetIp).toEqual({ limit: 10, ttl: 15 * MINUTE })
+		expect(AUTH_LIMITS.verifyIp).toEqual({ limit: 20, ttl: 15 * MINUTE })
+		expect(AUTH_LIMITS.changePasswordIp).toEqual({ limit: 10, ttl: 15 * MINUTE })
+	})
+
+	it('names exactly the limits the @AuthThrottle marker accepts', () => {
 		expect(Object.keys(AUTH_LIMITS).sort()).toEqual([
+			'changePasswordIp',
+			'forgotEmail',
+			'forgotIp',
 			'loginEmail',
 			'loginIp',
 			'refresh',
 			'register',
+			'resetIp',
+			'verifyIp',
 		])
 	})
 })

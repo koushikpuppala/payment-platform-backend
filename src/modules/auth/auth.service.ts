@@ -4,17 +4,21 @@ import { AppException } from '../../common/errors/appException.js'
 import { LoggerService } from '../../common/logger/logger.service.js'
 import { DatabaseService } from '../../database/database.service.js'
 import { isUniqueViolation } from '../../database/databaseErrors.js'
-import { UserStatus } from '../../generated/prisma/client.js'
+import { Configuration } from '../../config/configuration.js'
+import { UserStatus, UserTokenType } from '../../generated/prisma/client.js'
 import type { AuditEntry } from '../../types/audit.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
+import { MailService } from '../mail/mail.service.js'
 import type { AuthContext, AuthResult, AuthUser, RefreshResult } from '../../types/auth.js'
 import type { RequestInfo } from '../../types/request.js'
 import { toAuthUser } from './auth.mapper.js'
 import type { LoginDto } from './dto/login.dto.js'
 import type { RegisterDto } from './dto/register.dto.js'
 import { normaliseEmail } from '../../common/utils/normaliseEmail.js'
+import { LoginLockService } from './loginLock.service.js'
 import { PasswordService } from './password.service.js'
 import { SessionService } from './session.service.js'
+import { TokenLinkService } from './tokenLink.service.js'
 
 const CONTEXT = 'AuthService'
 
@@ -34,6 +38,10 @@ export class AuthService {
 		private readonly clock: Clock,
 		private readonly logger: LoggerService,
 		private readonly audit: AuditLogService,
+		private readonly config: Configuration,
+		private readonly tokens: TokenLinkService,
+		private readonly locks: LoginLockService,
+		private readonly mail: MailService,
 	) {}
 
 	/** Creates the user, the customer and the first session in one transaction. Only the `customer` role is possible. */
@@ -44,6 +52,7 @@ export class AuthService {
 		const passwordHash = await this.passwords.hash(dto.password)
 		const now = this.clock.now()
 		const entries: AuditEntry[] = []
+		let verifyToken = ''
 
 		try {
 			const { user, session } = await this.db.$transaction(async tx => {
@@ -80,9 +89,21 @@ export class AuthService {
 				)
 				await this.audit.recordInTransaction(tx, entries)
 
+				// The verification link lives in the same transaction as the account (spec 0007 child 0002 AC-1).
+				verifyToken = await this.tokens.issue(
+					tx,
+					user.id,
+					UserTokenType.EMAIL_VERIFICATION,
+					this.config.verifyTokenTtlHours * 3_600_000,
+					now,
+				)
+
 				return { user, session }
 			})
 			this.audit.announce(entries)
+
+			// Sent after the commit and not waited for: a slow or failed mail never fails a registration.
+			void this.mail.sendVerification(user.email, verifyToken, user.id)
 
 			this.outcome('register_ok', user.id)
 
@@ -111,12 +132,18 @@ export class AuthService {
 			where: { email: normaliseEmail(dto.email) },
 			include: { role: true, customer: true },
 		})
+		const now = this.clock.now()
+		// The lock is checked first, but the password is still checked: the time spent is the same either way.
+		const locked = this.locks.isLocked(user?.lockedUntil, now)
 		const valid = user
 			? await this.passwords.verify(user.passwordHash, dto.password)
 			: await this.passwords.verifyDummy(dto.password)
 
-		if (!user || !valid) {
-			this.outcome('login_invalid_credentials')
+		if (!user || locked || !valid) {
+			// A wrong password counts toward the lock. A guess during a lock changes nothing (spec 0007 child 0002 AC-8).
+			if (user && !locked && !valid) await this.locks.recordFailure(user.id, now)
+
+			this.outcome(locked ? 'login_locked' : 'login_invalid_credentials')
 
 			throw new AppException('INVALID_CREDENTIALS', 'The email or password is not right.')
 		}
@@ -128,10 +155,18 @@ export class AuthService {
 			throw new AppException('ACCOUNT_SUSPENDED', 'This account is suspended.')
 		}
 
-		const now = this.clock.now()
 		const entries: AuditEntry[] = []
 		const session = await this.db.$transaction(async tx => {
 			entries.length = 0
+
+			// A good sign in ends any run of bad ones.
+			await tx.user.updateMany({
+				where: {
+					id: user.id,
+					OR: [{ failedLoginCount: { gt: 0 } }, { lockedUntil: { not: null } }],
+				},
+				data: { failedLoginCount: 0, lockedUntil: null },
+			})
 
 			const created = await this.sessions.create(tx, user.id, info, now)
 

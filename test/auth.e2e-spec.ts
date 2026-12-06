@@ -81,6 +81,7 @@ describe('Sign in: register, login and me (e2e)', () => {
 				email: 'asha@example.com',
 				role: 'customer',
 				name: 'Asha Rao',
+				emailVerified: false,
 			})
 		})
 

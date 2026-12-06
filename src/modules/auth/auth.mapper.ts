@@ -6,4 +6,5 @@ export const toAuthUser = (user: UserWithRole): AuthUser => ({
 	email: user.email,
 	role: user.role.name,
 	name: user.customer?.name ?? null,
+	emailVerified: user.emailVerifiedAt !== null,
 })

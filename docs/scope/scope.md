@@ -197,11 +197,11 @@ Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0005-branc
 Email verification, forgot and reset password, change password, session revocation, sign out from all devices, account status, login attempt protection and auth rate limits. Basic forms in the frontend. Backend and frontend.
 **Done when:** verification and reset links work once and expire, a reset revokes sessions, repeated bad logins are limited, sign out everywhere ends all sessions, and each flow is tested.
 - [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
-- [ ] Build it: `/develop account recovery and session security` (build after row 13, which adds the audit actions it writes)
-  - [ ] Mail service, one time token service, verify email and resend, `emailVerified` (AC-1 to AC-3, AC-13)
-  - [ ] Forgot and reset password, change password, sign out everywhere (AC-4 to AC-7)
-  - [ ] Login lockout, suspend and reactivate, auth rate limits (AC-8 to AC-10)
-  - [ ] Frontend auth pages, `/account` and the verify notice (AC-11)
+- [x] Build it: `/develop account recovery and session security` (build after row 13, which adds the audit actions it writes)
+  - [x] Mail service, one time token service, verify email and resend, `emailVerified` (AC-1 to AC-3, AC-13)
+  - [x] Forgot and reset password, change password, sign out everywhere (AC-4 to AC-7)
+  - [x] Login lockout, suspend and reactivate, auth rate limits (AC-8 to AC-10)
+  - [x] Frontend auth pages, `/account` and the verify notice (AC-11)
 - [ ] Verify it: `/check verify account recovery and session security`
 - [ ] Test it: `/test account recovery and session security`
 - [ ] Review it (fresh model): `/check review account recovery and session security`

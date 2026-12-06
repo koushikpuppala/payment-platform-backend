@@ -3,7 +3,9 @@ import { Test } from '@nestjs/testing'
 import { AppModule } from '../src/app.module.js'
 import { Clock } from '../src/common/clock/clock.js'
 import { configureApp } from '../src/bootstrap.js'
+import { MAIL_TRANSPORT } from '../src/modules/mail/mail.constants.js'
 import { GatewayRegistry } from '../src/modules/gateways/gatewayRegistry.js'
+import { Mailbox } from './helpers/mailbox.js'
 import { ProbeModule } from './probe/probe.module.js'
 
 /**
@@ -13,19 +15,25 @@ import { ProbeModule } from './probe/probe.module.js'
  * a `TestClock` the test can move.
  */
 export const createApp = async (
-	options: { probe?: boolean; clock?: Clock; gateways?: Pick<GatewayRegistry, 'has' | 'get'> } = {},
+	options: {
+		probe?: boolean
+		clock?: Clock
+		gateways?: Pick<GatewayRegistry, 'has' | 'get'>
+		mailbox?: Mailbox
+	} = {},
 ): Promise<INestApplication> => {
-	const { probe = true, clock, gateways } = options
+	const { probe = true, clock, gateways, mailbox = new Mailbox() } = options
 	const builder = Test.createTestingModule({
 		imports: probe ? [AppModule, ProbeModule] : [AppModule],
 	})
 	// A test clock replaces the real one everywhere, so a test moves time instead of waiting.
 	const withClock = clock ? builder.overrideProvider(Clock).useValue(clock) : builder
 	// A fake gateway registry replaces the real one, so no test ever reaches a provider.
-	const moduleRef = await (gateways
+	const withGateways = gateways
 		? withClock.overrideProvider(GatewayRegistry).useValue(gateways)
 		: withClock
-	).compile()
+	// Mail goes to an in memory list in every test app, so no test sends real mail (spec 0007 child 0002 AC-12).
+	const moduleRef = await withGateways.overrideProvider(MAIL_TRANSPORT).useValue(mailbox).compile()
 	// Same option as main.ts: webhook routes read the exact request bytes from `req.rawBody`.
 	const app = moduleRef.createNestApplication({ rawBody: true })
 

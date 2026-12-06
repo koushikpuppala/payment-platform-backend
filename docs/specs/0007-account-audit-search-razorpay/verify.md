@@ -15,3 +15,23 @@ _Steps derived from the spec 0007 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 enum step · AC-2 and AC-3 redaction test and leak step · AC-4 register and sign in step · AC-5 payment step · AC-6 read step · AC-7 leak step · AC-8 logout step · AC-9 reuse step
+
+## Child 0002 · account recovery and session security (row 12)
+
+### UI / manual
+- [ ] Register a customer, open Mailpit on http://localhost:8025, open the link, press "Verify my email" → "Email verified"; the notice on `/invoices` is gone → AC-1, AC-2, AC-11
+- [ ] Open the link again → "This link is not valid any more" and the same for an old or made up token → AC-2
+- [ ] `/forgot-password` with a known and an unknown address → the same confirmation both times; only the known one gets a mail → AC-4
+- [ ] Open the reset mail link, choose a new password → every other browser is signed out, the old password fails, the new works; the link a second time fails → AC-5
+- [ ] On `/account` change the password with a wrong current one → a message under that field; with a right one → other devices signed out, this one stays → AC-6
+- [ ] "Sign out of all devices" → back on sign in, and a second browser is signed out too → AC-7
+- [ ] Five wrong passwords, then the right one → still the same sign in error; after 15 minutes it works → AC-8
+- [ ] With JavaScript off, repeat the forgot and reset flows → they still work → AC-11
+
+### Commands
+- [ ] `PATCH /api/v1/users/<staff id>/status` `{ "status": "SUSPENDED" }` as admin → 200, the staff token stops working at once; own id and the last admin → 422; a customer id → 404 → AC-9
+- [ ] `select action, entity, actor from audit_logs where action in ('password_reset','password_change','sign_out_all','account_lock','email_verify','user_status_change')` → one row per change, no email, token or hash in `new_data` → AC-1
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm typecheck`, `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-13
+
+### Acceptance-criteria coverage
+- AC-1 to AC-3 and AC-13 verify steps · AC-4 and AC-5 forgot and reset steps · AC-6 change password step · AC-7 sign out step · AC-8 lock step · AC-9 suspend step · AC-10 rate limits (unit test) · AC-11 UI steps · AC-12 the API tests

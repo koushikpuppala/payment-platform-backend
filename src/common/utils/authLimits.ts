@@ -12,4 +12,10 @@ export const AUTH_LIMITS: Record<AuthLimitName, AuthLimit> = {
 	loginIp: { limit: 10, ttl: 15 * MINUTE },
 	loginEmail: { limit: 10, ttl: 15 * MINUTE },
 	refresh: { limit: 60, ttl: MINUTE },
+	// Account recovery (spec 0007 child 0002 AC-10). `forgotEmail` counts per email address, the rest per client IP.
+	forgotIp: { limit: 5, ttl: 15 * MINUTE },
+	forgotEmail: { limit: 3, ttl: 60 * MINUTE },
+	resetIp: { limit: 10, ttl: 15 * MINUTE },
+	verifyIp: { limit: 20, ttl: 15 * MINUTE },
+	changePasswordIp: { limit: 10, ttl: 15 * MINUTE },
 }
