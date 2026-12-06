@@ -138,7 +138,11 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Build the image
-        run: docker build --tag template:ci .
+        run: docker build --tag payment-platform-backend:ci .
+
+      # The compose file, with the app profile, must stay valid: it is the documented way to run the API in a container.
+      - name: Compose file is valid
+        run: docker compose --profile app config --quiet
 
   security:
     name: Dependency audit and secret scan
