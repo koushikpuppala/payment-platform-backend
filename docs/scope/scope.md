@@ -153,10 +153,10 @@ Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0002-pay-i
 The core assignment workflow: accept a notification, verify the signature, store it durably, ignore duplicates, update the payment status in a transaction, and allocate to the invoice. The UI polls status until the backend confirms. Backend and frontend.
 **Done when:** a valid Stripe event marks the payment paid and allocates it; a duplicate, delayed or out of order event changes nothing wrongly; an invalid signature is rejected; allocation never exceeds the amount due; the customer sees the confirmed status; each case is tested.
 - [x] Design it (spec): `/architect verified webhook to invoice allocation`
-- [ ] Build it: `/develop verified webhook to invoice allocation`
-  - [ ] Webhook route, signature check, store and process in one transaction (AC-1 to AC-3)
-  - [ ] Event rules: success, failure, late, duplicate, mismatch, allocation caps (AC-4 to AC-9)
-  - [ ] Payment status endpoint, status page and refresh polling (AC-10, AC-11)
+- [x] Build it: `/develop verified webhook to invoice allocation`
+  - [x] Webhook route, signature check, store and process in one transaction (AC-1 to AC-3)
+  - [x] Event rules: success, failure, late, duplicate, mismatch, allocation caps (AC-4 to AC-9)
+  - [x] Payment status endpoint, status page and refresh polling (AC-10, AC-11)
 - [ ] Verify it: `/check verify verified webhook to invoice allocation`
 - [ ] Test it: `/test verified webhook to invoice allocation`
 - [ ] Review it (fresh model): `/check review verified webhook to invoice allocation`

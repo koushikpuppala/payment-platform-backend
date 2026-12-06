@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common'
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { IdempotencyKey } from '../../common/decorators/idempotencyKey.decorator.js'
@@ -8,7 +8,7 @@ import { RequireRole } from '../../common/decorators/requireRole.decorator.js'
 import { ApiEnvelope } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
 import type { AuthContext } from '../../types/auth.js'
-import { CreatePaymentDto, PaymentDto } from './dto/createPayment.dto.js'
+import { CreatePaymentDto, PaymentDto, PaymentStatusDto } from './dto/createPayment.dto.js'
 import { PaymentService } from './payment.service.js'
 
 /**
@@ -39,5 +39,18 @@ export class PaymentController {
 		@Body() body: CreatePaymentDto,
 	) {
 		return this.payments.create(auth, key, body)
+	}
+
+	@Get(':id')
+	@Message('Payment fetched successfully.')
+	@ApiOperation({
+		summary: 'Get one of my payments',
+		description:
+			"The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. Another customer's payment answers 404, the same as a missing one.",
+	})
+	@ApiEnvelope(PaymentStatusDto)
+	@ApiStandardErrors()
+	get(@CurrentAuth() auth: AuthContext, @Param('id', new ParseUUIDPipe()) id: string) {
+		return this.payments.get(auth, id)
 	}
 }

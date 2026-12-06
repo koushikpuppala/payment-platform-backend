@@ -10,6 +10,7 @@ export const ERROR_CODES = {
 	BAD_REQUEST: { status: 400 },
 	IDEMPOTENCY_KEY_REQUIRED: { status: 400 },
 	IDEMPOTENCY_KEY_INVALID: { status: 400 },
+	WEBHOOK_SIGNATURE_INVALID: { status: 400 },
 	UNAUTHORIZED: { status: 401 },
 	INVALID_CREDENTIALS: { status: 401 },
 	INVALID_REFRESH_TOKEN: { status: 401 },

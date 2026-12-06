@@ -24,8 +24,8 @@ import { callProvider } from '../gateways/callProvider.js'
 import { GatewayFailure } from '../gateways/gatewayFailure.js'
 import { GatewayRegistry } from '../gateways/gatewayRegistry.js'
 import { outstandingMinor } from '../invoices/invoice.mapper.js'
-import type { CreatePaymentDto, PaymentDto } from './dto/createPayment.dto.js'
-import { toPaymentDto } from './payment.mapper.js'
+import type { CreatePaymentDto, PaymentDto, PaymentStatusDto } from './dto/createPayment.dto.js'
+import { toPaymentDto, toPaymentStatusDto } from './payment.mapper.js'
 
 const SCOPE = 'payments.create'
 const KEY_TTL_MS = 24 * 60 * 60 * 1000
@@ -49,6 +49,27 @@ export class PaymentService {
 		private readonly config: Configuration,
 		private readonly gateways: GatewayRegistry,
 	) {}
+
+	/**
+	 * One of the caller's own payments, with its invoice and newest attempt (spec 0006 child 0003, AC-10).
+	 * Another customer's payment answers exactly like a missing one. Never cached: a payment status is read fresh.
+	 */
+	async get(auth: AuthContext, id: string): Promise<PaymentStatusDto> {
+		const customerId = await this.customerIdOf(auth)
+		const payment = customerId
+			? await this.db.payment.findFirst({
+					where: { id, customerId },
+					include: {
+						invoice: true,
+						attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 },
+					},
+				})
+			: null
+
+		if (!payment) throw new AppException('NOT_FOUND', 'Payment not found.')
+
+		return toPaymentStatusDto(payment, payment.invoice, payment.attempts[0] ?? null)
+	}
 
 	async create(auth: AuthContext, key: string, body: CreatePaymentDto): Promise<PaymentDto> {
 		const customerId = await this.customerIdOf(auth)

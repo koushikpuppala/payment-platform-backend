@@ -46,3 +46,25 @@ _Steps derived from the spec 0006 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 covered by the 201 steps · AC-2 no amount, not payable steps · AC-3 same key, reuse and key steps · AC-4 new key, failed then retry steps · AC-5 Stripe page and currency steps · AC-6 other customer and staff steps · AC-7 timeout and no key steps · AC-8 button, no JavaScript steps · AC-9 covered by the unit and API tests (no test calls Stripe)
+
+## Child 0003 · verified webhook to invoice allocation (row 9)
+
+### UI / manual
+- [ ] With the Stripe CLI forwarding (`stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe`) and its secret in `STRIPE_WEBHOOK_SECRET`, pay INV-2026-0001 with test card 4242 4242 4242 4242 → the browser returns to `/payments/<id>`, shows "Waiting for confirmation", then "Payment received" without a manual reload → AC-4, AC-10
+- [ ] Open the invoice afterwards → status Paid, outstanding ₹0.00, the Pay button is gone → AC-4
+- [ ] Open `/payments/<id>?status=paid` for a pending payment → still "Waiting for confirmation" (the address bar never decides) → AC-10
+- [ ] Pay with decline card 4000 0000 0000 0002, or let a session expire (`stripe trigger checkout.session.expired` style) → "The payment did not go through" and a "Try again" link to the invoice → AC-6, AC-10
+- [ ] Open another customer's payment id and a random uuid → the same not found page → AC-10
+- [ ] Turn JavaScript off on a pending payment → the page is the same server rendered status with a working "Refresh status" link → AC-10
+- [ ] Leave a pending payment open for over a minute → "Still processing, this can take a few minutes" appears → AC-10
+
+### Commands
+- [ ] `curl -X POST localhost:8080/api/v1/webhooks/stripe -d '{}'` (no signature) → 400 `WEBHOOK_SIGNATURE_INVALID`, and `select count(*) from payment_events` does not grow → AC-1
+- [ ] `stripe trigger checkout.session.completed` twice with the same event id (`stripe events resend <id>`) → both 200, one `payment_events` row, one allocation → AC-2
+- [ ] Event for an unknown session → 200, outcome `unmatched`; event with another amount → 200, outcome `failed`, `processing_error` `amount_mismatch`, no payment change → AC-8
+- [ ] `select outcome, count(*) from payment_events group by 1` and the counter check (`pnpm test:e2e` runs `assertCountersConsistent`) → sums match → AC-4, AC-5, AC-7
+- [ ] `GET /api/v1/payments/<id>` as the owner → status, invoice and newest attempt; as another customer → 404; as staff → 403 → AC-10
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-11
+
+### Acceptance-criteria coverage
+- AC-1 covered by the no signature and spaced body tests · AC-2 resend step · AC-3 rollback test · AC-4 paid steps · AC-5 over allocation test · AC-6 decline and expiry steps · AC-7 late and out of order tests · AC-8 unmatched and mismatch steps · AC-9 the outcome query and audit rows · AC-10 status page steps · AC-11 the real HMAC signing in the API tests

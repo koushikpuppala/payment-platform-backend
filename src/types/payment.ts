@@ -1,4 +1,9 @@
-import type { Invoice, Payment, PaymentAttempt } from '../generated/prisma/client.js'
+import type {
+	Invoice,
+	Payment,
+	PaymentAttempt,
+	PaymentEventOutcome,
+} from '../generated/prisma/client.js'
 
 /** What `checkout_data` holds on an attempt that has a hosted page. */
 export type CheckoutData = {
@@ -14,3 +19,13 @@ export type CheckoutData = {
 export type CreateStep =
 	| { kind: 'respond'; payment: Payment; attempt: PaymentAttempt }
 	| { kind: 'call'; payment: Payment; attempt: PaymentAttempt; invoice: Invoice }
+
+/** What one verified provider event did: a repeat of an event we already hold, or the outcome it was recorded with. */
+export type ProcessResult =
+	| { duplicate: true }
+	| {
+			duplicate: false
+			outcome: PaymentEventOutcome
+			paymentId: string | null
+			attemptId: string | null
+	  }

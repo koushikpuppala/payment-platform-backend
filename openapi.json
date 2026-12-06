@@ -1,6 +1,16 @@
 {
 	"components": {
 		"schemas": {
+			"AttemptStatus": {
+				"enum": [
+					"CREATED",
+					"PENDING",
+					"SUCCEEDED",
+					"FAILED",
+					"CANCELLED"
+				],
+				"type": "string"
+			},
 			"AuditAction": {
 				"enum": [
 					"CREATE",
@@ -279,6 +289,7 @@
 					"BAD_REQUEST",
 					"IDEMPOTENCY_KEY_REQUIRED",
 					"IDEMPOTENCY_KEY_INVALID",
+					"WEBHOOK_SIGNATURE_INVALID",
 					"UNAUTHORIZED",
 					"INVALID_CREDENTIALS",
 					"INVALID_REFRESH_TOKEN",
@@ -856,6 +867,28 @@
 				],
 				"type": "object"
 			},
+			"PaymentAttemptSummary": {
+				"properties": {
+					"failureCode": {
+						"description": "Why the attempt failed: `timeout`, `provider_error`, `payment_failed` or `expired`.",
+						"example": "expired",
+						"nullable": true,
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/AttemptStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"status",
+					"failureCode"
+				],
+				"type": "object"
+			},
 			"PaymentEnvelope": {
 				"properties": {
 					"endpoint": {
@@ -893,6 +926,41 @@
 				],
 				"type": "object"
 			},
+			"PaymentInvoice": {
+				"properties": {
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"number": {
+						"example": "INV-2026-0001",
+						"type": "string"
+					},
+					"outstanding": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Money"
+							}
+						],
+						"description": "What is still owed on the invoice. 0 unless it is open."
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/InvoiceStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"number",
+					"status",
+					"outstanding"
+				],
+				"type": "object"
+			},
 			"PaymentStatus": {
 				"enum": [
 					"PENDING",
@@ -901,6 +969,82 @@
 					"CANCELLED"
 				],
 				"type": "string"
+			},
+			"PaymentStatusResult": {
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"attempt": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentAttemptSummary"
+							}
+						],
+						"nullable": true,
+						"type": "object"
+					},
+					"invoice": {
+						"$ref": "#/components/schemas/PaymentInvoice"
+					},
+					"paymentId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"paymentId",
+					"status",
+					"amount",
+					"invoice",
+					"attempt"
+				],
+				"type": "object"
+			},
+			"PaymentStatusResultEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/PaymentStatusResult"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
 			},
 			"Readiness": {
 				"properties": {
@@ -2215,6 +2359,137 @@
 					"Payments"
 				],
 				"x-idempotent": true
+			}
+		},
+		"/api/v1/payments/{id}": {
+			"get": {
+				"description": "The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. Another customer's payment answers 404, the same as a missing one.",
+				"operationId": "Payment_get",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PaymentStatusResultEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Get one of my payments",
+				"tags": [
+					"Payments"
+				]
+			}
+		},
+		"/api/v1/webhooks/stripe": {
+			"post": {
+				"description": "Called by Stripe. The `stripe-signature` header is checked against the exact request bytes. A missing, wrong or stale signature answers 400 and changes nothing. A repeated event answers 200 and changes nothing.",
+				"operationId": "Webhook_stripe",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [],
+				"summary": "Stripe webhook",
+				"tags": [
+					"Webhooks"
+				],
+				"x-unthrottled": true
 			}
 		}
 	},

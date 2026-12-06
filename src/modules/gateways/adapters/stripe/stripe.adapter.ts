@@ -4,8 +4,10 @@ import type {
 	CheckoutSession,
 	CreateCheckoutInput,
 	GatewayAdapter,
+	GatewayEvent,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
+import { toGatewayEvent } from './stripeEvent.js'
 
 /**
  * Stripe Checkout Sessions on Stripe's hosted page (spec 0006 child 0002, AC-5). This folder is the only
@@ -15,7 +17,11 @@ export class StripeAdapter implements GatewayAdapter {
 	readonly gateway = Gateway.STRIPE
 	private readonly client: Stripe
 
-	constructor(secretKey: string, timeoutMs: number) {
+	constructor(
+		secretKey: string,
+		timeoutMs: number,
+		private readonly webhookSecret?: string,
+	) {
 		// The SDK retries on its own by default. We want one attempt, so a retry cannot hide inside the time
 		// limit. The SDK's own timeout sits just after ours: `callProvider` is the hard limit, this frees the socket.
 		this.client = new Stripe(secretKey, { maxNetworkRetries: 0, timeout: timeoutMs + 1000 })
@@ -55,6 +61,22 @@ export class StripeAdapter implements GatewayAdapter {
 			providerReference: session.id,
 			checkoutUrl: session.url,
 			expiresAt: new Date(session.expires_at * 1000).toISOString(),
+		}
+	}
+
+	/**
+	 * Checks the `stripe-signature` header against the exact bytes received (Stripe's `constructEvent`, which also
+	 * refuses a timestamp more than five minutes old). Anything wrong, or no webhook secret, gives null.
+	 */
+	verifyWebhook(rawBody: Buffer, signature: string | undefined): GatewayEvent | null {
+		if (!signature || !this.webhookSecret) return null
+
+		try {
+			return toGatewayEvent(
+				this.client.webhooks.constructEvent(rawBody, signature, this.webhookSecret),
+			)
+		} catch {
+			return null
 		}
 	}
 }
