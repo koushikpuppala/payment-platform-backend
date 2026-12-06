@@ -95,33 +95,52 @@ export class CashfreeAdapter implements GatewayAdapter {
 		if (!orders.ok || !paid?.order_id)
 			return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
 
-		const answer = await this.callJson<CashfreeRefundAnswer>(
-			'POST',
-			`/orders/${encodeURIComponent(paid.order_id)}/refunds`,
-			signal,
-			{
-				refund_id: input.refundId,
-				refund_amount: toRupeeString(input.amountMinor),
-				refund_note: 'Refund',
-			},
-		)
+		// Cashfree refuses a refund id it has seen. A retry after a timeout therefore looks the refund up first, and
+		// again after a refusal, so a refund that went through is never reported as failed and refunded twice.
+		const orderPath = `/orders/${encodeURIComponent(paid.order_id)}/refunds`
+		const own = `${orderPath}/${encodeURIComponent(input.refundId)}`
+		const known = await this.refundAnswer(own, signal)
+
+		if (known) return known
+
+		const answer = await this.callJson<CashfreeRefundAnswer>('POST', orderPath, signal, {
+			refund_id: input.refundId,
+			refund_amount: toRupeeString(input.amountMinor),
+			refund_note: 'Refund',
+		})
 
 		if (answer.status >= 500 || answer.status === 0)
 			throw new GatewayFailure('provider_error', 'The payment provider failed.')
 
 		if (!answer.ok)
-			return { providerRefundId: null, status: 'failed', failureCode: 'refund_refused' }
+			return (
+				(await this.refundAnswer(own, signal)) ?? {
+					providerRefundId: null,
+					status: 'failed',
+					failureCode: 'refund_refused',
+				}
+			)
 
+		return this.toRefundAnswer(answer.body)
+	}
+
+	private toRefundAnswer(body: CashfreeRefundAnswer): RefundAnswer {
 		return {
-			providerRefundId:
-				answer.body.cf_refund_id !== undefined ? String(answer.body.cf_refund_id) : null,
+			providerRefundId: body.cf_refund_id !== undefined ? String(body.cf_refund_id) : null,
 			status:
-				answer.body.refund_status === 'SUCCESS'
+				body.refund_status === 'SUCCESS'
 					? 'succeeded'
-					: answer.body.refund_status === 'CANCELLED'
+					: body.refund_status === 'CANCELLED'
 						? 'failed'
 						: 'pending',
 		}
+	}
+
+	// The refund with this id at Cashfree, or null when there is none.
+	private async refundAnswer(path: string, signal?: AbortSignal): Promise<RefundAnswer | null> {
+		const found = await this.callJson<CashfreeRefundAnswer>('GET', path, signal)
+
+		return found.ok && found.body.refund_status ? this.toRefundAnswer(found.body) : null
 	}
 
 	/** The link as Cashfree sees it now. */

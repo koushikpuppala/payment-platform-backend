@@ -372,6 +372,21 @@ describe('Account recovery and session security (e2e)', () => {
 			expect(await rows({ action: 'ACCOUNT_LOCK' })).toHaveLength(1)
 		})
 
+		it('refuses a change while the account is locked, even with the right current password', async () => {
+			const registered = await register()
+
+			for (let i = 0; i < 5; i += 1) await login('definitely the wrong one 1').expect(401)
+
+			const answer = await withBearer(app, registered.tokens.accessToken)
+				.post('/api/v1/auth/change-password')
+				.send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD })
+
+			expect(answer.status).toBe(422)
+
+			clock.advanceSeconds(16 * MINUTE)
+			await login(PASSWORD).expect(200)
+		})
+
 		it('voids a live reset link when the password changes', async () => {
 			const registered = await register()
 

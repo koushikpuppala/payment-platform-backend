@@ -2,7 +2,12 @@ import { createHmac } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 import { DatabaseService } from '../src/database/database.service.js'
-import { Currency, InvoiceStatus, PaymentStatus } from '../src/generated/prisma/client.js'
+import {
+	AttemptStatus,
+	Currency,
+	InvoiceStatus,
+	PaymentStatus,
+} from '../src/generated/prisma/client.js'
 import { createApp } from './app.js'
 import { useEnv } from './env.js'
 import { assertCountersConsistent } from './helpers/assertCountersConsistent.js'
@@ -213,6 +218,31 @@ describe('Razorpay gateway (e2e)', () => {
 			})
 			expect((await db.payment.findFirstOrThrow()).status).toBe(PaymentStatus.PENDING)
 			expect(await db.allocation.count()).toBe(0)
+		})
+
+		it('closes the attempt on an expiry that reports an amount paid of 0, so the payment can be retried', async () => {
+			const attempt = await startPaid()
+			const entity = {
+				id: attempt.providerReference,
+				status: 'expired',
+				amount: 80_000,
+				amount_paid: 0,
+				currency: 'INR',
+				notes: { attempt_id: attempt.id },
+			}
+			const expired = JSON.stringify({
+				event: 'payment_link.expired',
+				payload: { payment_link: { entity } },
+			})
+
+			await hook(expired, sign(expired)).expect(200)
+
+			expect(await db.paymentEvent.findFirstOrThrow()).toMatchObject({
+				outcome: 'APPLIED',
+				processingError: null,
+			})
+			expect((await db.paymentAttempt.findFirstOrThrow()).status).toBe(AttemptStatus.FAILED)
+			expect((await db.payment.findFirstOrThrow()).status).toBe(PaymentStatus.FAILED)
 		})
 
 		it('treats an expiry as a failed attempt, and stores other events with nothing to apply', async () => {

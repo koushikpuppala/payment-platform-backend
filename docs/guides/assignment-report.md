@@ -72,6 +72,10 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 - The manual verify steps in each spec's `verify.md` are written but were not all run by a person.
 - Workflow steps `/check review`, `/document` and `/test` for rows 1 to 22 were not individually closed; the scope file shows which boxes are ticked.
 
+## Quality review
+
+A full check run and an independent review of the money paths are in [quality-review-and-handover.md](quality-review-and-handover.md). It lists what was fixed and the known limitations.
+
 ## AI tool usage
 
 The code, tests and documents in both repositories were written with Claude Code (Anthropic's Claude models) working from specifications that the engineer decided choice by choice (stack, gateway flow, routing, outbox, refund kinds and so on). A second model reviewed several specifications before they were accepted, and the findings were applied. All tests, type checks and builds were run by the tool in the engineer's environment and passed at each commit. The tool did not use real payment credentials or move real money. A human should review the provider adapters against each provider's documentation and run the manual verify steps before any live use.

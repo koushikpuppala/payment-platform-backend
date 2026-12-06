@@ -30,3 +30,11 @@ export type RazorpayLinkPayment = { payment_id?: string }
 
 /** An error the Razorpay SDK rejects with: its HTTP status. */
 export type RazorpayError = { statusCode?: number }
+
+/** A refund of a payment, as Razorpay lists it. */
+export type RazorpayRefundEntity = {
+	id?: string
+	status?: string
+	receipt?: string | null
+	notes?: { refund_id?: string } | null
+}

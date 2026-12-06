@@ -197,3 +197,67 @@ describe('fetchStatus (spec 0008 E-AC-1)', () => {
 		})
 	})
 })
+
+describe('createRefund retries (spec 0008 F-AC-3)', () => {
+	const refundInput = {
+		refundId: 'refund-1',
+		attemptId: 'attempt-1',
+		providerReference: 'link-1',
+		amountMinor: 10_000n,
+		currency: 'INR' as const,
+	}
+	// A fresh response each time: a body can be read once.
+	const orders = () => reply(200, [{ order_id: 'order-1', order_status: 'PAID' }])
+
+	it('returns a refund Cashfree already made for this id and posts nothing', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => orders())
+				.mockResolvedValueOnce(reply(200, { cf_refund_id: 55, refund_status: 'SUCCESS' })),
+		)
+
+		expect(await adapter().createRefund(refundInput)).toEqual({
+			providerRefundId: '55',
+			status: 'succeeded',
+		})
+		expect(
+			vi.mocked(fetch).mock.calls.every(([, init]) => (init as RequestInit).method === 'GET'),
+		).toBe(true)
+	})
+
+	it('does not call a repeated refund failed: after a refusal it looks the refund up', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => orders())
+				.mockResolvedValueOnce(reply(404, {}))
+				.mockResolvedValueOnce(reply(409, { code: 'refund_id_already_exists' }))
+				.mockResolvedValueOnce(reply(200, { cf_refund_id: 56, refund_status: 'PENDING' })),
+		)
+
+		expect(await adapter().createRefund(refundInput)).toEqual({
+			providerRefundId: '56',
+			status: 'pending',
+		})
+	})
+
+	it('is failed only when the refund really does not exist', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => orders())
+				.mockResolvedValueOnce(reply(404, {}))
+				.mockResolvedValueOnce(reply(400, { code: 'refund_amount_too_high' }))
+				.mockResolvedValueOnce(reply(404, {})),
+		)
+
+		expect(await adapter().createRefund(refundInput)).toMatchObject({
+			status: 'failed',
+			failureCode: 'refund_refused',
+		})
+	})
+})

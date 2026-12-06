@@ -167,7 +167,7 @@ describe('Reconciliation (e2e)', () => {
 		)
 	})
 
-	it('answers 503 and records a health failure when the provider cannot answer, changing nothing', async () => {
+	it('answers 503 when the provider cannot answer, changes nothing, and does not count against the gateway', async () => {
 		const { paymentId } = await start()
 
 		adapter.statusFails = true
@@ -178,7 +178,7 @@ describe('Reconciliation (e2e)', () => {
 		expect(
 			(await db.gatewayHealth.findUniqueOrThrow({ where: { gateway: 'STRIPE' } }))
 				.consecutiveFailures,
-		).toBe(1)
+		).toBe(0)
 		expect((await db.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe(
 			PaymentStatus.PENDING,
 		)

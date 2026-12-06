@@ -233,9 +233,21 @@ describe('Payments: pay an invoice through Stripe (e2e)', () => {
 		it('creates one live payment from two parallel calls with different keys', async () => {
 			const [one, two] = await Promise.all([pay(asha, key('par-one')), pay(asha, key('par-two'))])
 
-			expect([one.status, two.status]).toEqual([201, 201])
-			expect(one.body.result.paymentId).toBe(two.body.result.paymentId)
+			// The second call either meets the finished payment (201) or arrives while the first still waits on the
+			// provider (409 in flight). Either way there is exactly one live payment and one provider call.
+			const statuses = [one.status, two.status].sort()
+
+			expect([
+				[201, 201],
+				[201, 409],
+			]).toContainEqual(statuses)
+
+			if (statuses[1] === 201) expect(one.body.result.paymentId).toBe(two.body.result.paymentId)
+			else
+				expect([one, two].find(r => r.status === 409)?.body.code).toBe('IDEMPOTENCY_KEY_IN_FLIGHT')
+
 			expect(await db.payment.count()).toBe(1)
+			expect(adapter.calls).toHaveLength(1)
 		})
 
 		it('adds attempt 2 to a failed payment for a new key', async () => {

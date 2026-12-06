@@ -78,21 +78,11 @@ export class ReconcileService {
 
 		const adapter = this.gateways.get(attempt.gateway)
 		const reference = attempt.providerReference
-		let status: ProviderStatus
-
-		try {
-			status = await callProvider(this.config.gatewayTimeoutMs, signal =>
-				adapter.fetchStatus({ attemptId, providerReference: reference }, signal),
-			)
-		} catch (error) {
-			const code = error instanceof GatewayFailure ? error.code : 'provider_error'
-
-			await this.health
-				.recordFailure(attempt.gateway, code, this.clock.now())
-				.catch(() => undefined)
-
-			throw error
-		}
+		// A failed lookup is not counted toward a gateway going down: one stuck attempt retried again and again would
+		// otherwise switch a healthy gateway off for good. Only creating payments counts (spec 0008 B-AC-3).
+		const status: ProviderStatus = await callProvider(this.config.gatewayTimeoutMs, signal =>
+			adapter.fetchStatus({ attemptId, providerReference: reference }, signal),
+		)
 
 		await this.health.recordSuccess(attempt.gateway, this.clock.now()).catch(() => undefined)
 
