@@ -1,4 +1,5 @@
 import { Gateway } from '../../src/generated/prisma/client.js'
+import { CashfreeAdapter } from '../../src/modules/gateways/adapters/cashfree/cashfree.adapter.js'
 import { RazorpayAdapter } from '../../src/modules/gateways/adapters/razorpay/razorpay.adapter.js'
 import { StripeAdapter } from '../../src/modules/gateways/adapters/stripe/stripe.adapter.js'
 import type {
@@ -111,9 +112,42 @@ export class FakeRazorpayAdapter extends FakeAdapter {
 	}
 }
 
-/** What `createApp({ gateways })` takes: a fake for Stripe, and optionally one for Razorpay. */
-export const fakeRegistry = (stripe: FakeAdapter, razorpay?: FakeRazorpayAdapter) => ({
+/** The secret every Cashfree test webhook is signed with. */
+export const TEST_CASHFREE_SECRET = 'cf_test_matrix_secret'
+
+/** A stand in for Cashfree: a fake link on `payments-test.cashfree.com`, the real signature check with a test secret. */
+export class FakeCashfreeAdapter extends FakeAdapter {
+	private readonly cashfreeVerifier = new CashfreeAdapter('cf_id', TEST_CASHFREE_SECRET)
+
+	override verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null {
+		return this.cashfreeVerifier.verifyWebhook(rawBody, headers)
+	}
+
+	override async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
+		const session = await super.createCheckout(input)
+
+		return {
+			providerReference: input.attemptId,
+			checkoutUrl: `https://payments-test.cashfree.com/links/${input.attemptId.slice(0, 8)}`,
+			expiresAt: session.expiresAt,
+		}
+	}
+}
+
+/** What `createApp({ gateways })` takes: a fake for Stripe, and optionally one each for Razorpay and Cashfree. */
+export const fakeRegistry = (
+	stripe: FakeAdapter,
+	razorpay?: FakeRazorpayAdapter,
+	cashfree?: FakeCashfreeAdapter,
+) => ({
 	has: (gateway: Gateway) =>
-		gateway === Gateway.STRIPE || (gateway === Gateway.RAZORPAY && razorpay !== undefined),
-	get: (gateway: Gateway) => (gateway === Gateway.RAZORPAY && razorpay ? razorpay : stripe),
+		gateway === Gateway.STRIPE ||
+		(gateway === Gateway.RAZORPAY && razorpay !== undefined) ||
+		(gateway === Gateway.CASHFREE && cashfree !== undefined),
+	get: (gateway: Gateway) =>
+		gateway === Gateway.RAZORPAY && razorpay
+			? razorpay
+			: gateway === Gateway.CASHFREE && cashfree
+				? cashfree
+				: stripe,
 })
