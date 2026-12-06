@@ -92,7 +92,7 @@ describe('Audit trail for security and payment events (e2e)', () => {
 					code: branch.code,
 					password: 'hunter2',
 					passwordHash: '$argon2id$x',
-					refreshToken: 'abc',
+					refreshToken: 'refresh-secret-value-qzx',
 					apiKey: 'k',
 					email: EMAIL,
 					userEmail: EMAIL,
@@ -112,7 +112,7 @@ describe('Audit trail for security and payment events (e2e)', () => {
 		})
 		expect(lines.at(-1)?.actor).toBe('user:custom-actor')
 
-		for (const secret of ['hunter2', '$argon2id', 'abc', EMAIL])
+		for (const secret of ['hunter2', '$argon2id', 'refresh-secret-value-qzx', EMAIL])
 			expect(stored + JSON.stringify(lines)).not.toContain(secret)
 	})
 
