@@ -127,11 +127,11 @@ Spec [0005](../specs/0005-email-password-sign-in/index.md) · code in `src/modul
 Minimal customer, invoice, invoice item and service reference records (seeded), and a customer's own invoice list and detail. Backend and frontend.
 **Done when:** a signed in customer sees only their own invoices and detail, another customer's invoice id returns not found, and empty and error states render.
 - [x] Design it (spec): `/architect scope rows 7 to 11 as one batch`
-- [ ] Build it: `/develop customer invoices`
-  - [ ] Seed: demo branches, customers, invoices, the paid invoice's payment set, staff and admin, plus the first admin bootstrap (AC-5, AC-9)
-  - [ ] Backend: invoice list and detail with customer scope, tests, OpenAPI (AC-1 to AC-4, AC-6)
-  - [ ] Frontend: invoice list and detail pages, empty, error and not found states (AC-7, AC-8)
-- [ ] Verify it: `/check verify customer invoices`
+- [x] Build it: `/develop customer invoices`
+  - [x] Seed: demo branches, customers, invoices, the paid invoice's payment set, staff and admin, plus the first admin bootstrap (AC-5, AC-9)
+  - [x] Backend: invoice list and detail with customer scope, tests, OpenAPI (AC-1 to AC-4, AC-6)
+  - [x] Frontend: invoice list and detail pages, empty, error and not found states (AC-7, AC-8)
+- [x] Verify it: `/check verify customer invoices`
 - [ ] Test it: `/test customer invoices`
 Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0001-customer-invoices](../specs/0006-invoicing-payments-access/0001-customer-invoices.md) · code in `src/modules/invoices/`, `src/seed.ts` (backend), `src/app/(customer)/invoices/` (frontend)
 
