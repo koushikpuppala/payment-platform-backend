@@ -51,10 +51,26 @@ export type GatewayEvent = {
 	payload: unknown
 }
 
+/** What an adapter needs to look an attempt up. */
+export type FetchStatusInput = {
+	attemptId: string
+	providerReference: string
+}
+
+/** What the provider says now. `pending` means still open and unpaid. */
+export type ProviderStatus = {
+	kind: 'paid' | 'pending' | 'expired' | 'failed'
+	/** What was actually paid, in minor units. Null when the provider does not say. */
+	amountMinor: bigint | null
+	currency: Currency | null
+}
+
 /** The same seam for every provider (Stripe now, Razorpay and Cashfree later). Only adapters import an SDK. */
 export type GatewayAdapter = {
 	readonly gateway: Gateway
 	createCheckout(input: CreateCheckoutInput, signal?: AbortSignal): Promise<CheckoutSession>
+	/** Asks the provider what really happened to an attempt (spec 0008 E-AC-1). Used by reconcile, never by the webhook. */
+	fetchStatus(input: FetchStatusInput, signal?: AbortSignal): Promise<ProviderStatus>
 	/** Checks the signature on the exact bytes received. Returns null for a missing, wrong or stale signature. */
 	verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null
 }

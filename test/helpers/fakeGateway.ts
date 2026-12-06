@@ -7,6 +7,8 @@ import type {
 	GatewayAdapter,
 	GatewayEvent,
 	GatewayHeaders,
+	FetchStatusInput,
+	ProviderStatus,
 } from '../../src/types/gateway.js'
 
 /** The webhook secret every test signs with. */
@@ -26,6 +28,22 @@ export class FakeAdapter implements GatewayAdapter {
 	private readonly sessions = new Map<string, CheckoutSession>()
 	// Webhook checks run the real Stripe signature code with a test secret: only the checkout call is faked.
 	private readonly verifier = new StripeAdapter('sk_test_unused', 1000, TEST_WEBHOOK_SECRET)
+
+	/** What `fetchStatus` answers, per provider reference. A test sets it; the default is still pending. */
+	readonly statuses = new Map<string, ProviderStatus>()
+	statusFails = false
+
+	async fetchStatus(input: FetchStatusInput): Promise<ProviderStatus> {
+		if (this.statusFails) throw new Error('provider down')
+
+		return (
+			this.statuses.get(input.providerReference) ?? {
+				kind: 'pending',
+				amountMinor: null,
+				currency: null,
+			}
+		)
+	}
 
 	verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null {
 		return this.verifier.verifyWebhook(rawBody, headers)

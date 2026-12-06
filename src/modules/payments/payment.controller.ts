@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { IdempotencyKey } from '../../common/decorators/idempotencyKey.decorator.js'
@@ -11,7 +11,9 @@ import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardEr
 import type { AuthContext } from '../../types/auth.js'
 import { CreatePaymentDto, PaymentDto, PaymentStatusDto } from './dto/createPayment.dto.js'
 import { PaymentReviewDto, PaymentRowDto } from './dto/paymentReview.dto.js'
+import { ReconcileResultDto } from './dto/reconcileResult.dto.js'
 import { QueryPaymentDto } from './dto/queryPayment.dto.js'
+import { ReconcileService } from './reconcile.service.js'
 import { PaymentSearchService } from './paymentSearch.service.js'
 import { PaymentService } from './payment.service.js'
 
@@ -25,6 +27,7 @@ export class PaymentController {
 	constructor(
 		private readonly payments: PaymentService,
 		private readonly search: PaymentSearchService,
+		private readonly reconcile: ReconcileService,
 	) {}
 
 	@Post()
@@ -60,6 +63,21 @@ export class PaymentController {
 	@ApiStandardErrors()
 	list(@CurrentAuth() auth: AuthContext, @Query() query: QueryPaymentDto) {
 		return this.search.list(auth, query)
+	}
+
+	@Post(':id/reconcile')
+	@HttpCode(200)
+	@RequirePermission('payments.reconcile')
+	@Message('Payment reconciled.')
+	@ApiOperation({
+		summary: 'Reconcile a payment with the provider',
+		description:
+			"Asks the provider what happened to the payment's newest open attempt and settles it. Safe to repeat. Staff and admin, within their branches. Out of scope answers 404. A provider that cannot answer is 503.",
+	})
+	@ApiEnvelope(ReconcileResultDto)
+	@ApiStandardErrors()
+	reconcilePayment(@CurrentAuth() auth: AuthContext, @Param('id', new ParseUUIDPipe()) id: string) {
+		return this.reconcile.reconcilePayment(auth, id)
 	}
 
 	@Get(':id/review')

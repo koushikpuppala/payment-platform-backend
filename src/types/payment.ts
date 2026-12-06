@@ -29,3 +29,11 @@ export type ProcessResult =
 			paymentId: string | null
 			attemptId: string | null
 	  }
+
+/** What reconciling one attempt found and did. */
+export type ReconcileOutcome = {
+	/** `nothing_to_do`: the attempt was not in flight. Otherwise what the provider said. */
+	result: 'nothing_to_do' | 'no_reference' | 'paid' | 'pending' | 'expired' | 'failed'
+	paymentId: string
+	attemptId: string
+}

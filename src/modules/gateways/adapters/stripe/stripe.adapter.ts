@@ -6,6 +6,8 @@ import type {
 	GatewayAdapter,
 	GatewayEvent,
 	GatewayHeaders,
+	FetchStatusInput,
+	ProviderStatus,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './stripeEvent.js'
@@ -62,6 +64,23 @@ export class StripeAdapter implements GatewayAdapter {
 			providerReference: session.id,
 			checkoutUrl: session.url,
 			expiresAt: new Date(session.expires_at * 1000).toISOString(),
+		}
+	}
+
+	/** The Checkout Session as Stripe sees it now. */
+	async fetchStatus(input: FetchStatusInput): Promise<ProviderStatus> {
+		const session = await this.client.checkout.sessions.retrieve(input.providerReference)
+		const currency = session.currency?.toUpperCase()
+
+		return {
+			kind:
+				session.payment_status === 'paid'
+					? 'paid'
+					: session.status === 'expired'
+						? 'expired'
+						: 'pending',
+			amountMinor: typeof session.amount_total === 'number' ? BigInt(session.amount_total) : null,
+			currency: currency === 'INR' || currency === 'USD' ? currency : null,
 		}
 	}
 

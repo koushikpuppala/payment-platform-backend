@@ -39,11 +39,15 @@ export class PaymentProcessingService {
 		private readonly logger: LoggerService,
 	) {}
 
-	async process(gateway: Gateway, event: GatewayEvent): Promise<ProcessResult> {
+	/**
+	 * `actor` names who caused the change in the audit rows when it was not a webhook: `reconcile` for the scheduled
+	 * run, `user:<id>` for a manual one (spec 0008 E-AC-4). A webhook leaves it out.
+	 */
+	async process(gateway: Gateway, event: GatewayEvent, actor?: string): Promise<ProcessResult> {
 		const entries: AuditEntry[] = []
 
 		const result = await this.db
-			.$transaction(tx => this.run(tx, gateway, event, entries))
+			.$transaction(tx => this.run(tx, gateway, event, entries, actor))
 			.catch((error: unknown) => {
 				// Two deliveries of one event at the same moment: the loser meets the unique key. The winner
 				// holds the event, so this one is a repeat.
@@ -70,6 +74,7 @@ export class PaymentProcessingService {
 		gateway: Gateway,
 		event: GatewayEvent,
 		entries: AuditEntry[],
+		actor?: string,
 	): Promise<ProcessResult> {
 		entries.length = 0
 
@@ -105,6 +110,8 @@ export class PaymentProcessingService {
 					attemptId: attempt?.id ?? null,
 				},
 			})
+			if (actor) for (const entry of entries) entry.actor = actor
+
 			await this.audit.recordInTransaction(tx, entries)
 
 			return {

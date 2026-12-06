@@ -160,3 +160,40 @@ describe('verifyWebhook', () => {
 		expect(first?.id).toMatch(/^[0-9a-f]{64}$/)
 	})
 })
+
+describe('fetchStatus (spec 0008 E-AC-1)', () => {
+	it.each([
+		['PAID', 'paid'],
+		['EXPIRED', 'expired'],
+		['CANCELLED', 'failed'],
+		['ACTIVE', 'pending'],
+	])('maps a %s link to %s, with the amount paid in paise', async (status, kind) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(
+				reply(200, {
+					link_id: 'l',
+					link_status: status,
+					link_amount_paid: '800.50',
+					link_currency: 'INR',
+				}),
+			),
+		)
+
+		expect(await adapter().fetchStatus({ attemptId: 'a', providerReference: 'l' })).toEqual({
+			kind,
+			amountMinor: 80_050n,
+			currency: 'INR',
+		})
+	})
+
+	it('fails safely when Cashfree refuses', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(500, {})))
+
+		await expect(
+			adapter().fetchStatus({ attemptId: 'a', providerReference: 'l' }),
+		).rejects.toMatchObject({
+			code: 'provider_error',
+		})
+	})
+})

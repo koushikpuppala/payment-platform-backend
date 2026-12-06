@@ -7,6 +7,8 @@ import type {
 	GatewayAdapter,
 	GatewayEvent,
 	GatewayHeaders,
+	FetchStatusInput,
+	ProviderStatus,
 } from '../../../../types/gateway.js'
 import type { RazorpayWebhookBody } from '../../../../types/razorpay.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
@@ -61,6 +63,24 @@ export class RazorpayAdapter implements GatewayAdapter {
 			providerReference: link.id,
 			checkoutUrl: link.short_url,
 			expiresAt: new Date((link.expire_by ?? input.expiresAtSeconds) * 1000).toISOString(),
+		}
+	}
+
+	/** The Payment Link as Razorpay sees it now. `amountMinor` is what was paid, so a part payment fails the shared check. */
+	async fetchStatus(input: FetchStatusInput): Promise<ProviderStatus> {
+		const link = await this.client.paymentLink.fetch(input.providerReference)
+
+		return {
+			kind:
+				link.status === 'paid'
+					? 'paid'
+					: link.status === 'expired'
+						? 'expired'
+						: link.status === 'cancelled'
+							? 'failed'
+							: 'pending',
+			amountMinor: typeof link.amount_paid === 'number' ? BigInt(link.amount_paid) : null,
+			currency: link.currency === 'INR' ? 'INR' : null,
 		}
 	}
 

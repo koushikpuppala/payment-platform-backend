@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { toRupeeString } from '../../../../common/utils/rupees.js'
+import { fromRupees, toRupeeString } from '../../../../common/utils/rupees.js'
 import { Gateway } from '../../../../generated/prisma/client.js'
 import type {
 	CashfreeAnswer,
@@ -12,6 +12,8 @@ import type {
 	GatewayAdapter,
 	GatewayEvent,
 	GatewayHeaders,
+	FetchStatusInput,
+	ProviderStatus,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './cashfreeEvent.js'
@@ -71,7 +73,25 @@ export class CashfreeAdapter implements GatewayAdapter {
 		}
 	}
 
-	/** The link as Cashfree knows it, for reconcile (spec 0008 E-AC-1). */
+	/** The link as Cashfree sees it now. */
+	async fetchStatus(input: FetchStatusInput, signal?: AbortSignal): Promise<ProviderStatus> {
+		const link = await this.fetchLink(input.providerReference, signal)
+
+		return {
+			kind:
+				link.link_status === 'PAID'
+					? 'paid'
+					: link.link_status === 'EXPIRED'
+						? 'expired'
+						: link.link_status === 'CANCELLED'
+							? 'failed'
+							: 'pending',
+			amountMinor: fromRupees(link.link_amount_paid),
+			currency: link.link_currency === 'INR' ? 'INR' : null,
+		}
+	}
+
+	/** The link as Cashfree knows it. */
 	async fetchLink(linkId: string, signal?: AbortSignal): Promise<CashfreeLink> {
 		const answer = await this.call('GET', `/links/${encodeURIComponent(linkId)}`, signal)
 
