@@ -89,3 +89,21 @@ _Steps derived from the spec 0006 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 seed steps · AC-2 audit, payment and live grant steps · AC-3 the route scan · AC-4 branch steps · AC-5 not found and branch steps · AC-6 gateways step · AC-7 redirect and link steps · AC-8 live grant step and the matrix test
+
+## Child 0005 · branches and staff provisioning (row 11)
+
+### Commands
+- [ ] As admin, `POST /api/v1/branches` `{ "code": "MAIN", "name": "Main" }` → 201; the same code again → 409; code `bad code` → 400 → AC-4
+- [ ] `PATCH /api/v1/branches/<id>` `{ "active": false }` → 200 and `GET /api/v1/branches?active=false` lists it; a body with `code` → 400 → AC-4
+- [ ] `POST /api/v1/users` `{ email, password (12+ chars), role: "staff", branchIds: [<MAIN>] }` → 201 with the user and no password anywhere in the answer → AC-1
+- [ ] Sign that staff user in, `GET /api/v1/invoices` → only MAIN's invoices; open a branch B invoice → 404 → AC-7
+- [ ] `PUT /api/v1/users/<id>/branches` with branch B, then repeat the same two requests with the same token → B's invoices now, MAIN's 404 → AC-3, AC-7
+- [ ] `role: "customer"` → 422 `ROLE_NOT_ALLOWED`; staff with `branchIds: []` → 422; admin with branches → 422; unknown branch → 404 `BRANCH_NOT_FOUND`; inactive branch → 409 `BRANCH_INACTIVE`; a taken email in other letter case → 409 → AC-1, AC-2
+- [ ] `GET /api/v1/users?role=staff` → staff only with their branch ids; customers never listed → AC-5
+- [ ] `POST /api/v1/auth/register` with `"role": "admin"` or `"branchIds": []` → 400 and no new staff or admin row → AC-6
+- [ ] Customer and staff tokens on every route above → 403; no token → 401 → AC-6
+- [ ] `select action, entity, actor from audit_logs where entity in ('user','branch')` → one row per change, no email or password in `new_data` → AC-7
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm api:sync`, `pnpm api:generate`, `pnpm typecheck` in the frontend → green → AC-1 to AC-7
+
+### Acceptance-criteria coverage
+- AC-1 create and role steps · AC-2 branch rule steps · AC-3 replace step · AC-4 branch steps · AC-5 list step · AC-6 register and 403 steps · AC-7 scope, move and audit steps

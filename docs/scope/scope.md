@@ -183,10 +183,10 @@ Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0004-roles
 Branches, staff to branch assignment, and staff and admin accounts created only through an authorized admin workflow (no public sign up for those roles). Branch checks enforced on the backend. API only, screens are Deferred.
 **Done when:** an admin can create a staff user and assign branches by API, staff see only records in their branches, public registration cannot create staff or admin, and the branch rule is tested.
 - [x] Design it (spec): `/architect scope rows 7 to 11 as one batch`
-- [ ] Build it: `/develop branches and staff provisioning`
-  - [ ] Branches module (AC-4)
-  - [ ] Users module: create staff and admin, replace branches, list (AC-1 to AC-3, AC-5, AC-6)
-  - [ ] Audit rows, staff scope end to end, OpenAPI and frontend types (AC-7)
+- [x] Build it: `/develop branches and staff provisioning`
+  - [x] Branches module (AC-4)
+  - [x] Users module: create staff and admin, replace branches, list (AC-1 to AC-3, AC-5, AC-6)
+  - [x] Audit rows, staff scope end to end, OpenAPI and frontend types (AC-7)
 - [ ] Verify it: `/check verify branches and staff provisioning`
 - [ ] Test it: `/test branches and staff provisioning`
 - [ ] Review it (fresh model): `/check review branches and staff provisioning`
