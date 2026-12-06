@@ -44,6 +44,22 @@ export class WebhookController {
 		return this.webhooks.handle(Gateway.STRIPE, request.rawBody, headersOf(request))
 	}
 
+	@Post('cashfree')
+	@HttpCode(200)
+	@Public()
+	@SkipThrottle()
+	@Message('Webhook received.')
+	@ApiOperation({
+		summary: 'Cashfree webhook',
+		description:
+			'Called by Cashfree. `x-webhook-signature` is the base64 HMAC SHA256 of `x-webhook-timestamp` plus the exact request bytes, and the timestamp must be within five minutes. A missing or wrong signature answers 400 and changes nothing. A repeated event answers 200 and changes nothing.',
+	})
+	@ApiNullEnvelope()
+	@ApiStandardErrors({ public: true, unthrottled: true })
+	async cashfree(@Req() request: RawBodyRequest<Request>) {
+		return this.webhooks.handle(Gateway.CASHFREE, request.rawBody, headersOf(request))
+	}
+
 	@Post('razorpay')
 	@HttpCode(200)
 	@Public()

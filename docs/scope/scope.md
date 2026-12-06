@@ -253,9 +253,9 @@ Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0004-r
 Cashfree adapter behind the same interface, same coverage as Razorpay. Backend, with the Cashfree checkout in the frontend.
 **Done when:** an invoice can be paid in Cashfree test mode, its webhook is signature verified and deduplicated, and adapter tests use mocked responses.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop Cashfree gateway`
-  - [ ] Cashfree adapter, signed webhook, config, tests (A-AC-1 to A-AC-3)
-  - [ ] Frontend checkout allow list (A-AC-4)
+- [x] Build it: `/develop Cashfree gateway`
+  - [x] Cashfree adapter, signed webhook, config, tests (A-AC-1 to A-AC-3)
+  - [x] Frontend checkout allow list (A-AC-4)
 - [ ] Verify it: `/check verify Cashfree gateway`
 - [ ] Test it: `/test Cashfree gateway`
 Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part A · code in `src/modules/gateways/adapters/cashfree/` (backend), `src/constants/payments.ts` (frontend)
