@@ -251,6 +251,20 @@
 				],
 				"type": "object"
 			},
+			"CreatePaymentRequest": {
+				"properties": {
+					"invoiceId": {
+						"description": "The invoice to pay in full.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					}
+				},
+				"required": [
+					"invoiceId"
+				],
+				"type": "object"
+			},
 			"Currency": {
 				"enum": [
 					"INR",
@@ -274,13 +288,16 @@
 					"CONFLICT",
 					"EMAIL_TAKEN",
 					"IDEMPOTENCY_KEY_IN_FLIGHT",
+					"INVOICE_NOT_PAYABLE",
 					"PAYLOAD_TOO_LARGE",
 					"UNSUPPORTED_MEDIA_TYPE",
 					"UNPROCESSABLE",
 					"IDEMPOTENCY_KEY_REUSED",
 					"RATE_LIMITED",
 					"INTERNAL_ERROR",
-					"SERVICE_UNAVAILABLE"
+					"GATEWAY_ERROR",
+					"SERVICE_UNAVAILABLE",
+					"GATEWAY_TIMEOUT"
 				],
 				"type": "string"
 			},
@@ -806,6 +823,84 @@
 					"totalPages"
 				],
 				"type": "object"
+			},
+			"Payment": {
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"checkoutUrl": {
+						"description": "Stripe's hosted page. Null when there is no open page: the customer goes to the payment status page.",
+						"example": "https://checkout.stripe.com/c/pay/cs_test_123",
+						"nullable": true,
+						"type": "string"
+					},
+					"paymentId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"paymentId",
+					"status",
+					"amount",
+					"checkoutUrl"
+				],
+				"type": "object"
+			},
+			"PaymentEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/Payment"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"PaymentStatus": {
+				"enum": [
+					"PENDING",
+					"PAID",
+					"FAILED",
+					"CANCELLED"
+				],
+				"type": "string"
 			},
 			"Readiness": {
 				"properties": {
@@ -1980,6 +2075,146 @@
 				"tags": [
 					"Invoices"
 				]
+			}
+		},
+		"/api/v1/payments": {
+			"post": {
+				"description": "Starts a payment for the full outstanding balance of an invoice and opens the provider checkout page. The amount, currency and gateway are never taken from the request. Whether the payment succeeded is decided only by the verified webhook, never by this answer.",
+				"operationId": "Payment_create",
+				"parameters": [
+					{
+						"description": "A unique key for this attempt. Send the same key to retry safely.",
+						"in": "header",
+						"name": "Idempotency-Key",
+						"required": true,
+						"schema": {
+							"maxLength": 64,
+							"minLength": 8,
+							"pattern": "^[A-Za-z0-9_-]{8,64}$",
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CreatePaymentRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PaymentEnvelope"
+								}
+							}
+						},
+						"description": "Success.",
+						"headers": {
+							"Idempotent-Replayed": {
+								"description": "Set to `true` when this is the stored answer of an earlier request with the same key.",
+								"schema": {
+									"example": "true",
+									"type": "string"
+								}
+							}
+						}
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "IDEMPOTENCY_KEY_IN_FLIGHT: a request with this key is still being processed."
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "IDEMPOTENCY_KEY_REUSED: this key was already used with a different request body."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Pay an invoice",
+				"tags": [
+					"Payments"
+				],
+				"x-idempotent": true
 			}
 		}
 	},

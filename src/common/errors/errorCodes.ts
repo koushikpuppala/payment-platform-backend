@@ -19,13 +19,16 @@ export const ERROR_CODES = {
 	CONFLICT: { status: 409 },
 	EMAIL_TAKEN: { status: 409 },
 	IDEMPOTENCY_KEY_IN_FLIGHT: { status: 409 },
+	INVOICE_NOT_PAYABLE: { status: 409 },
 	PAYLOAD_TOO_LARGE: { status: 413 },
 	UNSUPPORTED_MEDIA_TYPE: { status: 415 },
 	UNPROCESSABLE: { status: 422 },
 	IDEMPOTENCY_KEY_REUSED: { status: 422 },
 	RATE_LIMITED: { status: 429 },
 	INTERNAL_ERROR: { status: 500 },
+	GATEWAY_ERROR: { status: 502 },
 	SERVICE_UNAVAILABLE: { status: 503 },
+	GATEWAY_TIMEOUT: { status: 504 },
 } as const satisfies Record<string, ErrorCodeEntry>
 
 /** All codes, in registry order. The OpenAPI `ErrorCode` enum is built from this. */

@@ -36,6 +36,13 @@ export class Configuration {
 	readonly seedAdminEmail = this.optional('SEED_ADMIN_EMAIL')
 	readonly seedAdminPassword = this.optional('SEED_ADMIN_PASSWORD')
 
+	// Payments (spec 0006 child 0002). APP_BASE_URL builds the addresses Stripe sends the customer back to.
+	// GATEWAY_TIMEOUT_MS bounds every provider call. The Stripe keys never leave the server.
+	readonly appBaseUrl = this.get('APP_BASE_URL', 'http://localhost:3000').replace(/\/+$/, '')
+	readonly gatewayTimeoutMs = this.positiveInteger('GATEWAY_TIMEOUT_MS', 10000)
+	readonly stripeSecretKey = this.optional('STRIPE_SECRET_KEY')
+	readonly stripeWebhookSecret = this.optional('STRIPE_WEBHOOK_SECRET')
+
 	// Logging: always on. LOG_TO_FILE only decides whether it also writes rotating files.
 	readonly logLevel = this.logLevelFrom(process.env.LOG_LEVEL)
 	readonly logDir = this.get('LOG_DIR', 'logs')

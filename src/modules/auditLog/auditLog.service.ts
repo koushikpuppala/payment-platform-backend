@@ -57,6 +57,25 @@ export class AuditLogService {
 		return result
 	}
 
+	/**
+	 * Writes audit rows with a transaction the caller already owns, so a money or access change and its audit
+	 * rows commit together (spec 0006, cross child AC-3). Money services always open their own `$transaction`,
+	 * whatever the audit setting, then call this inside it. With AUDIT_LOG_ENABLED=false it writes nothing.
+	 * Call `announce` with the same entries after the commit, so the audit file never shows a rolled back change.
+	 */
+	async recordInTransaction(tx: Prisma.TransactionClient, entries: AuditEntry[]): Promise<void> {
+		if (!this.config.auditLogEnabled || entries.length === 0) return
+
+		await tx.auditLog.createMany({ data: entries.map(entry => this.rowFor(entry)) })
+	}
+
+	/** Writes the audit file lines for entries saved by `recordInTransaction`, after their transaction committed. */
+	announce(entries: AuditEntry[]): void {
+		if (!this.config.auditLogEnabled) return
+
+		for (const entry of entries) this.logger.audit(this.lineFor(entry))
+	}
+
 	/** One page of audit entries, newest first unless `sort` says otherwise, optionally filtered. */
 	async list(query: QueryAuditLogDto): Promise<Paginated<AuditLogDto>> {
 		const window = this.pagination.resolve(query)
