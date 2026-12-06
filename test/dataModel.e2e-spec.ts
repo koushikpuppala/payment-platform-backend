@@ -1634,7 +1634,19 @@ describe('defaults and enum labels (AC-9)', () => {
 		const found = Object.fromEntries(result.rows.map(row => [row.name, row.labels]))
 
 		expect(found).toEqual({
-			AuditAction: ['create', 'update', 'delete'],
+			AuditAction: [
+				'create',
+				'update',
+				'delete',
+				'sign_in',
+				'sign_out',
+				'sign_out_all',
+				'password_change',
+				'password_reset',
+				'email_verify',
+				'account_lock',
+				'user_status_change',
+			],
 			Currency: ['INR', 'USD'],
 			Gateway: ['stripe', 'razorpay', 'cashfree'],
 			UserStatus: ['active', 'suspended'],

@@ -1,5 +1,6 @@
 import type { Clock } from '../../common/clock/clock.js'
 import { AppException } from '../../common/errors/appException.js'
+import type { AuditLogService } from '../auditLog/auditLog.service.js'
 import type { LoggerService } from '../../common/logger/logger.service.js'
 import type { DatabaseService } from '../../database/database.service.js'
 import type { AuthContext } from '../../types/auth.js'
@@ -78,6 +79,7 @@ const build = (
 		sessions as unknown as SessionService,
 		{ now: () => NOW } as unknown as Clock,
 		logger as unknown as LoggerService,
+		{ recordInTransaction: vi.fn(), announce: vi.fn() } as unknown as AuditLogService,
 	)
 
 	return { service, db, tx, passwords, sessions, logger, order }

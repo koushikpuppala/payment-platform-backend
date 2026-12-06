@@ -8,4 +8,9 @@ export type AuditEntry = {
 	entityId: string
 	oldData?: unknown
 	newData?: unknown
+	/**
+	 * Who did it, when the request context cannot say: `user:<id>` for a sign in or reset (no signed in user yet), or
+	 * `anonymous`. Replaces the context actor in both the stored row and the audit file line (spec 0007 child 0001).
+	 */
+	actor?: string
 }

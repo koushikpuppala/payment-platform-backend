@@ -151,7 +151,12 @@ describe('Payments: pay an invoice through Stripe (e2e)', () => {
 			where: { entity: { in: ['payment', 'payment_attempt'] } },
 		})
 
-		expect(rows.map(row => row.entity).sort()).toEqual(['payment', 'payment_attempt'])
+		// Create writes the payment and the attempt, and the provider answer writes the attempt's move to pending.
+		expect(rows.map(row => row.entity).sort()).toEqual([
+			'payment',
+			'payment_attempt',
+			'payment_attempt',
+		])
 		expect(rows.find(row => row.entity === 'payment')?.entityId).toBe(
 			response.body.result.paymentId,
 		)

@@ -5,6 +5,8 @@ import { LoggerService } from '../../common/logger/logger.service.js'
 import { DatabaseService } from '../../database/database.service.js'
 import { isUniqueViolation } from '../../database/databaseErrors.js'
 import { UserStatus } from '../../generated/prisma/client.js'
+import type { AuditEntry } from '../../types/audit.js'
+import { AuditLogService } from '../auditLog/auditLog.service.js'
 import type { AuthContext, AuthResult, AuthUser, RefreshResult } from '../../types/auth.js'
 import type { RequestInfo } from '../../types/request.js'
 import { toAuthUser } from './auth.mapper.js'
@@ -31,6 +33,7 @@ export class AuthService {
 		private readonly sessions: SessionService,
 		private readonly clock: Clock,
 		private readonly logger: LoggerService,
+		private readonly audit: AuditLogService,
 	) {}
 
 	/** Creates the user, the customer and the first session in one transaction. Only the `customer` role is possible. */
@@ -40,9 +43,12 @@ export class AuthService {
 		// Hashing takes tens of milliseconds, so it runs before the transaction opens, not inside it.
 		const passwordHash = await this.passwords.hash(dto.password)
 		const now = this.clock.now()
+		const entries: AuditEntry[] = []
 
 		try {
 			const { user, session } = await this.db.$transaction(async tx => {
+				entries.length = 0
+
 				const role = await tx.role.findUnique({ where: { name: 'customer' } })
 
 				// An empty database: the roles come from the reference data seed, not from a migration.
@@ -61,10 +67,22 @@ export class AuthService {
 				})
 				const session = await this.sessions.create(tx, user.id, info, now)
 
-				// Row 13: write the audit rows for the new user and session here, inside this transaction.
+				// No email, name or hash in the rows (spec 0007 child 0001 AC-4).
+				entries.push(
+					{
+						action: 'CREATE',
+						entity: 'user',
+						entityId: user.id,
+						newData: { roleName: 'customer', customerId: user.customer?.id },
+						actor: `user:${user.id}`,
+					},
+					this.signInEntry(session.id, user.id),
+				)
+				await this.audit.recordInTransaction(tx, entries)
 
 				return { user, session }
 			})
+			this.audit.announce(entries)
 
 			this.outcome('register_ok', user.id)
 
@@ -111,13 +129,19 @@ export class AuthService {
 		}
 
 		const now = this.clock.now()
+		const entries: AuditEntry[] = []
 		const session = await this.db.$transaction(async tx => {
+			entries.length = 0
+
 			const created = await this.sessions.create(tx, user.id, info, now)
 
-			// Row 13: write the audit row for the sign in here, inside this transaction.
+			entries.push(this.signInEntry(created.id, user.id))
+			await this.audit.recordInTransaction(tx, entries)
 
 			return created
 		})
+
+		this.audit.announce(entries)
 
 		this.outcome('login_ok', user.id)
 
@@ -152,5 +176,16 @@ export class AuthService {
 
 	private outcome(outcome: string, userId?: string) {
 		this.logger.info('Auth outcome', CONTEXT, { outcome, userId })
+	}
+
+	// One row per sign in: the session is the entity, the user the actor.
+	private signInEntry(sessionId: string, userId: string): AuditEntry {
+		return {
+			action: 'SIGN_IN',
+			entity: 'session',
+			entityId: sessionId,
+			newData: { userId },
+			actor: `user:${userId}`,
+		}
 	}
 }

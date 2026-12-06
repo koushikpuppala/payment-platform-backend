@@ -1,4 +1,4 @@
-const SENSITIVE_KEY = /pass(word)?|secret|token|authorization|cookie|api[-_]?key/i
+const SENSITIVE_KEY = /pass(word)?|secret|token|authorization|cookie|api[-_]?key|hash|e-?mail/i
 const MAX_DEPTH = 5
 
 // Only plain objects and arrays are walked. Dates, Buffers and the like are left as they are: copying a

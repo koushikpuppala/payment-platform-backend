@@ -324,15 +324,36 @@ export class PaymentService {
 		session: CheckoutSession,
 	): Promise<PaymentAttempt> {
 		const startedAt = this.clock.now()
-		const updated = await this.db.paymentAttempt.updateManyAndReturn({
-			where: { id: attempt.id, status: AttemptStatus.CREATED },
-			data: {
-				status: AttemptStatus.PENDING,
-				providerReference: session.providerReference,
-				checkoutData: { url: session.checkoutUrl, expiresAt: session.expiresAt },
-				startedAt,
-			},
+		const entries: AuditEntry[] = []
+		// One statement for the attempt plus its audit row, in a small transaction of its own (spec 0007 child 0001 AC-5).
+		const updated = await this.db.$transaction(async tx => {
+			entries.length = 0
+
+			const rows = await tx.paymentAttempt.updateManyAndReturn({
+				where: { id: attempt.id, status: AttemptStatus.CREATED },
+				data: {
+					status: AttemptStatus.PENDING,
+					providerReference: session.providerReference,
+					checkoutData: { url: session.checkoutUrl, expiresAt: session.expiresAt },
+					startedAt,
+				},
+			})
+
+			if (rows.length > 0) {
+				entries.push({
+					action: 'UPDATE',
+					entity: 'payment_attempt',
+					entityId: attempt.id,
+					oldData: { status: 'created' },
+					newData: { status: 'pending' },
+				})
+				await this.audit.recordInTransaction(tx, entries)
+			}
+
+			return rows
 		})
+
+		this.audit.announce(entries)
 
 		// Something else already moved the attempt (a webhook, or a repeat of this call): use what is stored.
 		return (
@@ -368,7 +389,7 @@ export class PaymentService {
 			// A late webhook or another call already settled this attempt: leave it alone.
 			if (failed.length === 0) return
 
-			await tx.payment.updateMany({
+			const paymentFailed = await tx.payment.updateMany({
 				where: { id: payment.id, status: PaymentStatus.PENDING },
 				data: { status: PaymentStatus.FAILED },
 			})
@@ -380,6 +401,17 @@ export class PaymentService {
 				oldData: { status: 'created' },
 				newData: { status: 'failed', failureCode: failure.code },
 			})
+
+			// The payment row too, so no status change goes unrecorded (spec 0007 child 0001 AC-5).
+			if (paymentFailed.count > 0)
+				entries.push({
+					action: 'UPDATE',
+					entity: 'payment',
+					entityId: payment.id,
+					oldData: { status: 'pending' },
+					newData: { status: 'failed' },
+				})
+
 			await this.audit.recordInTransaction(tx, entries)
 		})
 

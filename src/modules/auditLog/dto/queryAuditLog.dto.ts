@@ -33,6 +33,16 @@ export class QueryAuditLogDto extends DateRangeQueryDto {
 
 	@ApiPropertyOptional({
 		maxLength: 100,
+		example: 'user:0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10',
+		description: 'Who made the change, exactly as stored: `user:<id>`, `api-key` or `anonymous`.',
+	})
+	@IsOptional()
+	@IsString()
+	@MaxLength(100)
+	actor?: string
+
+	@ApiPropertyOptional({
+		maxLength: 100,
 		description: 'The `x-request-id` of the request that made the change.',
 	})
 	@IsOptional()

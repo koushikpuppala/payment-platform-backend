@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { requestContextStorage } from '../../common/context/requestContext.js'
+import { redact } from '../../common/utils/redact.js'
 import { LoggerService } from '../../common/logger/logger.service.js'
 import { PaginationService } from '../../common/service/pagination.service.js'
 import { toOrderBy } from '../../common/utils/sort.js'
@@ -16,6 +17,9 @@ import type { QueryAuditLogDto } from './dto/queryAuditLog.dto.js'
 // Dates and the like become plain JSON, which is what the Json columns hold.
 const toJson = (value: unknown): Prisma.InputJsonValue | undefined =>
 	value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue)
+
+// A secret that reaches an audit entry by mistake is masked before it is stored or logged (spec 0007 child 0001 AC-3).
+const masked = (value: unknown): unknown => (value === undefined ? undefined : redact(value))
 
 /**
  * The audit log: who changed what, and from where. Turned on and off with AUDIT_LOG_ENABLED.
@@ -82,6 +86,7 @@ export class AuditLogService {
 		const where: Prisma.AuditLogWhereInput = {
 			entity: query.entity,
 			entityId: query.entityId,
+			actor: query.actor,
 			action: query.action,
 			requestId: query.requestId,
 			// `from` is inclusive and `to` is exclusive.
@@ -114,9 +119,9 @@ export class AuditLogService {
 			action: entry.action,
 			entity: entry.entity,
 			entityId: entry.entityId,
-			oldData: toJson(entry.oldData),
-			newData: toJson(entry.newData),
-			actor: context?.actor,
+			oldData: toJson(masked(entry.oldData)),
+			newData: toJson(masked(entry.newData)),
+			actor: entry.actor ?? context?.actor,
 			ipAddress: context?.ip,
 			userAgent: context?.userAgent,
 			requestId: context?.requestId,
@@ -130,11 +135,11 @@ export class AuditLogService {
 			action: entry.action,
 			entity: entry.entity,
 			entityId: entry.entityId,
-			actor: context?.actor,
+			actor: entry.actor ?? context?.actor,
 			ip: context?.ip,
 			userAgent: context?.userAgent,
-			oldData: entry.oldData,
-			newData: entry.newData,
+			oldData: masked(entry.oldData),
+			newData: masked(entry.newData),
 		}
 	}
 }

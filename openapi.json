@@ -15,7 +15,15 @@
 				"enum": [
 					"CREATE",
 					"UPDATE",
-					"DELETE"
+					"DELETE",
+					"SIGN_IN",
+					"SIGN_OUT",
+					"SIGN_OUT_ALL",
+					"PASSWORD_CHANGE",
+					"PASSWORD_RESET",
+					"EMAIL_VERIFY",
+					"ACCOUNT_LOCK",
+					"USER_STATUS_CHANGE"
 				],
 				"type": "string"
 			},
@@ -1885,6 +1893,17 @@
 						"required": false,
 						"schema": {
 							"$ref": "#/components/schemas/AuditAction"
+						}
+					},
+					{
+						"description": "Who made the change, exactly as stored: `user:<id>`, `api-key` or `anonymous`.",
+						"in": "query",
+						"name": "actor",
+						"required": false,
+						"schema": {
+							"example": "user:0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+							"maxLength": 100,
+							"type": "string"
 						}
 					},
 					{
