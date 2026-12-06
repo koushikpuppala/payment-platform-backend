@@ -9,6 +9,6 @@ import { SessionService } from './session.service.js'
 	imports: [AuthCoreModule],
 	controllers: [AuthController],
 	providers: [AuthService, PasswordService, SessionService],
-	exports: [SessionService],
+	exports: [SessionService, PasswordService],
 })
 export class AuthModule {}

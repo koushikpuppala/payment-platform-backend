@@ -5,10 +5,12 @@ import { ConfigModule } from './config/config.module.js'
 import { DatabaseModule } from './database/database.module.js'
 import { AuditLogModule } from './modules/auditLog/auditLog.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
+import { BranchModule } from './modules/branches/branch.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 import { GatewaysModule } from './modules/gateways/gateways.module.js'
 import { InvoiceModule } from './modules/invoices/invoice.module.js'
 import { PaymentModule } from './modules/payments/payment.module.js'
+import { UserModule } from './modules/users/user.module.js'
 import { WebhookModule } from './modules/webhooks/webhook.module.js'
 import { RedisModule } from './redis/redis.module.js'
 
@@ -28,6 +30,8 @@ import { RedisModule } from './redis/redis.module.js'
 		GatewaysModule,
 		PaymentModule,
 		WebhookModule,
+		BranchModule,
+		UserModule,
 	],
 })
 export class AppModule {}
