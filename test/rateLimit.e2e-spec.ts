@@ -273,6 +273,22 @@ describe('Sign in rate limits (e2e)', () => {
 		}
 	})
 
+	it('puts neither the default nor the write limit on the webhook routes (spec 0008 A-AC-3)', async () => {
+		const ctx = await startApp({ THROTTLE_WRITE_LIMIT: '2', THROTTLE_LIMIT: '2' })
+
+		try {
+			// Unsigned calls are refused by the signature check (400), never by a limit (429).
+			for (const provider of ['stripe', 'razorpay', 'cashfree'])
+				for (let i = 0; i < 6; i++)
+					expect(
+						(await request(ctx.app.getHttpServer()).post(`/api/v1/webhooks/${provider}`).send({}))
+							.status,
+					).not.toBe(429)
+		} finally {
+			await ctx.stop()
+		}
+	})
+
 	it('does not put the sign in limits on routes that do not name them', async () => {
 		const ctx = await startApp({ THROTTLE_LIMIT: '1000' })
 

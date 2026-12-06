@@ -144,6 +144,37 @@ describe('Reconciliation (e2e)', () => {
 		).toBe('expired')
 	})
 
+	it('settles an expired session as failed even when the provider reports 0 paid', async () => {
+		const { paymentId, attempt } = await start()
+
+		say(attempt.providerReference, 'expired', 0n)
+		await reconcile(admin, paymentId).expect(200)
+
+		expect((await db.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe(
+			PaymentStatus.FAILED,
+		)
+		expect(
+			(await db.paymentEvent.findFirstOrThrow({ orderBy: { receivedAt: 'desc' } })).processingError,
+		).toBeNull()
+	})
+
+	it('lifts a down gateway after an answer, and leaves a degraded one alone', async () => {
+		const { paymentId, attempt } = await start()
+
+		await db.$executeRaw`UPDATE gateway_health SET status = 'down', consecutive_failures = 5 WHERE gateway = 'stripe'`
+		say(attempt.providerReference, 'pending')
+		await reconcile(admin, paymentId).expect(200)
+		expect(
+			await db.gatewayHealth.findUniqueOrThrow({ where: { gateway: 'STRIPE' } }),
+		).toMatchObject({ status: 'HEALTHY', consecutiveFailures: 0 })
+
+		await db.$executeRaw`UPDATE gateway_health SET status = 'degraded', consecutive_failures = 3 WHERE gateway = 'stripe'`
+		await reconcile(admin, paymentId).expect(200)
+		expect(
+			await db.gatewayHealth.findUniqueOrThrow({ where: { gateway: 'STRIPE' } }),
+		).toMatchObject({ status: 'DEGRADED', consecutiveFailures: 3 })
+	})
+
 	it('changes nothing while the provider says pending', async () => {
 		const { paymentId } = await start()
 		const result = await reconcile(admin, paymentId).expect(200)

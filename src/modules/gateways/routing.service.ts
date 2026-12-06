@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { Clock } from '../../common/clock/clock.js'
 import { AppException } from '../../common/errors/appException.js'
 import { Random } from '../../common/random/random.js'
 import {
@@ -9,6 +10,9 @@ import {
 } from '../../generated/prisma/client.js'
 import type { GatewayChoice } from '../../types/gateway.js'
 import { GatewayRegistry } from './gatewayRegistry.js'
+
+/** A `down` gateway gets one new attempt again after this long without a failure (a half open probe). A success resets it, a failure restarts the wait. */
+export const DOWN_COOLDOWN_MS = 60_000
 
 const NAMES = { STRIPE: 'stripe', RAZORPAY: 'razorpay', CASHFREE: 'cashfree' } as const
 
@@ -23,6 +27,7 @@ export class RoutingService {
 	constructor(
 		private readonly gateways: GatewayRegistry,
 		private readonly random: Random,
+		private readonly clock: Clock,
 	) {}
 
 	async pick(tx: Prisma.TransactionClient, currency: Currency): Promise<GatewayChoice> {
@@ -32,11 +37,15 @@ export class RoutingService {
 			return { gateway: Gateway.STRIPE, reason: 'international_stripe', weights: {}, roll: null }
 		}
 
-		const [configs, health] = await Promise.all([
-			tx.gatewayConfig.findMany({ where: { enabled: true, weight: { gt: 0 } } }),
-			tx.gatewayHealth.findMany({ where: { status: GatewayHealthStatus.DOWN } }),
-		])
-		const down = new Set(health.map(row => row.gateway))
+		// One after the other: two queries at once on one transaction connection are deprecated in pg.
+		const configs = await tx.gatewayConfig.findMany({ where: { enabled: true, weight: { gt: 0 } } })
+		const health = await tx.gatewayHealth.findMany({ where: { status: GatewayHealthStatus.DOWN } })
+		const now = this.clock.now().getTime()
+		const down = new Set(
+			health
+				.filter(row => !row.lastFailureAt || now - row.lastFailureAt.getTime() < DOWN_COOLDOWN_MS)
+				.map(row => row.gateway),
+		)
 		const eligible = configs
 			.filter(config => this.gateways.has(config.gateway) && !down.has(config.gateway))
 			.sort((a, b) => a.gateway.localeCompare(b.gateway))

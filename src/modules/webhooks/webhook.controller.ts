@@ -31,7 +31,7 @@ export class WebhookController {
 	@Post('stripe')
 	@HttpCode(200)
 	@Public()
-	@SkipThrottle()
+	@SkipThrottle({ default: true, write: true })
 	@Message('Webhook received.')
 	@ApiOperation({
 		summary: 'Stripe webhook',
@@ -47,7 +47,7 @@ export class WebhookController {
 	@Post('cashfree')
 	@HttpCode(200)
 	@Public()
-	@SkipThrottle()
+	@SkipThrottle({ default: true, write: true })
 	@Message('Webhook received.')
 	@ApiOperation({
 		summary: 'Cashfree webhook',
@@ -63,7 +63,7 @@ export class WebhookController {
 	@Post('razorpay')
 	@HttpCode(200)
 	@Public()
-	@SkipThrottle()
+	@SkipThrottle({ default: true, write: true })
 	@Message('Webhook received.')
 	@ApiOperation({
 		summary: 'Razorpay webhook',
