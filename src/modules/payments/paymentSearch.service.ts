@@ -31,6 +31,10 @@ export class PaymentSearchService {
 
 		if (query.status) and.push({ status: query.status })
 
+		if (query.gateway) and.push({ attempts: { some: { gateway: query.gateway } } })
+
+		if (query.branch) and.push({ branch: { code: query.branch } })
+
 		if (query.invoiceNumber)
 			and.push({ invoice: { number: { equals: query.invoiceNumber, mode: 'insensitive' } } })
 
@@ -137,6 +141,7 @@ export class PaymentSearchService {
 			customerName: row.customer.name,
 			branchCode: row.branch.code,
 			attempts: row.attempts.map(attempt => ({
+				id: attempt.id,
 				attemptNumber: attempt.attemptNumber,
 				gateway: attempt.gateway,
 				status: attempt.status,
