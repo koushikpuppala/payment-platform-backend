@@ -23,6 +23,9 @@ export type CheckoutSession = {
 	expiresAt: string
 }
 
+/** The request headers a webhook came with, lower case names. Each adapter reads the ones it needs. */
+export type GatewayHeaders = Record<string, string | undefined>
+
 /** What a verified provider event means for us, in words that do not depend on the provider. */
 export type GatewayEventKind =
 	| 'payment_succeeded'
@@ -33,7 +36,7 @@ export type GatewayEventKind =
 
 /** A provider event after its signature was checked. Only adapters build one, so only adapters know the raw shape. */
 export type GatewayEvent = {
-	/** The provider's own event id. It is the deduplication key. */
+	/** The deduplication key: the provider's event id, or a hash of the signed bytes when the id is not signed. */
 	id: string
 	type: string
 	createdAt: Date
@@ -53,8 +56,14 @@ export type GatewayAdapter = {
 	readonly gateway: Gateway
 	createCheckout(input: CreateCheckoutInput, signal?: AbortSignal): Promise<CheckoutSession>
 	/** Checks the signature on the exact bytes received. Returns null for a missing, wrong or stale signature. */
-	verifyWebhook(rawBody: Buffer, signature: string | undefined): GatewayEvent | null
+	verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null
 }
 
 /** Why a provider call failed, in the words we store as `failure_code`. */
 export type GatewayFailureCode = 'timeout' | 'provider_error'
+
+/** The pick for a new attempt, and why. Both are stored on the attempt's routing snapshot. */
+export type GatewayChoice = {
+	gateway: Gateway
+	reason: 'inr_razorpay_enabled' | 'default_stripe'
+}

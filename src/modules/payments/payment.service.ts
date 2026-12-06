@@ -21,6 +21,7 @@ import type { AuditEntry } from '../../types/audit.js'
 import type { CheckoutSession } from '../../types/gateway.js'
 import type { CreateStep } from '../../types/payment.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
+import { chooseGateway } from '../gateways/chooseGateway.js'
 import { callProvider } from '../gateways/callProvider.js'
 import { GatewayFailure } from '../gateways/gatewayFailure.js'
 import { GatewayRegistry } from '../gateways/gatewayRegistry.js'
@@ -74,9 +75,6 @@ export class PaymentService {
 		const customerId = await this.customerIdOf(auth)
 
 		if (!customerId) throw new AppException('NOT_FOUND', 'Invoice not found.')
-
-		if (!this.gateways.has(Gateway.STRIPE))
-			throw new AppException('SERVICE_UNAVAILABLE', 'Card payments are not available right now.')
 
 		const requestHash = this.hashOf(body)
 		const entries: AuditEntry[] = []
@@ -442,22 +440,32 @@ export class PaymentService {
 		return owed
 	}
 
-	private addAttempt(
+	// The gateway for a new attempt is picked here, from the live gateway settings read in this transaction (never
+	// cached, spec 0001 rule 14). With no adapter for the pick, the customer is told the service is unavailable.
+	private async addAttempt(
 		tx: Prisma.TransactionClient,
 		payment: Payment,
 		attemptNumber: number,
 		now: Date,
 	): Promise<PaymentAttempt> {
+		const razorpay = await tx.gatewayConfig.findUnique({ where: { gateway: Gateway.RAZORPAY } })
+		const choice = chooseGateway(payment.currency, razorpay?.enabled === true, g =>
+			this.gateways.has(g),
+		)
+
+		if (!this.gateways.has(choice.gateway))
+			throw new AppException('SERVICE_UNAVAILABLE', 'Card payments are not available right now.')
+
 		return tx.paymentAttempt.create({
 			data: {
 				paymentId: payment.id,
 				attemptNumber,
-				gateway: Gateway.STRIPE,
+				gateway: choice.gateway,
 				status: AttemptStatus.CREATED,
 				amountMinor: payment.amountMinor,
 				currency: payment.currency,
-				// Row 8 has one gateway. Real routing arrives in row 17.
-				routingSnapshot: { gateway: 'stripe', reason: 'only_gateway' },
+				// Real weighted routing arrives in row 17 and replaces `chooseGateway`.
+				routingSnapshot: { gateway: choice.gateway.toLowerCase(), reason: choice.reason },
 				createdAt: now,
 			},
 		})
@@ -507,7 +515,7 @@ export class PaymentService {
 			newData: {
 				paymentId: attempt.paymentId,
 				attemptNumber: attempt.attemptNumber,
-				gateway: 'stripe',
+				gateway: attempt.gateway.toLowerCase(),
 				amountMinor: attempt.amountMinor.toString(),
 				status: 'created',
 			},

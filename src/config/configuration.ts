@@ -43,6 +43,11 @@ export class Configuration {
 	readonly stripeSecretKey = this.optional('STRIPE_SECRET_KEY')
 	readonly stripeWebhookSecret = this.optional('STRIPE_WEBHOOK_SECRET')
 
+	// Razorpay (spec 0007 child 0004). No keys, no adapter: the gateway stays unavailable.
+	readonly razorpayKeyId = this.optional('RAZORPAY_KEY_ID')
+	readonly razorpayKeySecret = this.optional('RAZORPAY_KEY_SECRET')
+	readonly razorpayWebhookSecret = this.optional('RAZORPAY_WEBHOOK_SECRET')
+
 	// Mail (spec 0007 child 0002). Mailpit takes SMTP on 1025 locally. The links in a mail are built from APP_BASE_URL.
 	readonly smtpHost = this.get('SMTP_HOST', 'localhost')
 	readonly smtpPort = this.positiveInteger('SMTP_PORT', 1025)

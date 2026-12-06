@@ -5105,6 +5105,41 @@
 				]
 			}
 		},
+		"/api/v1/webhooks/razorpay": {
+			"post": {
+				"description": "Called by Razorpay. The `X-Razorpay-Signature` header is the HMAC SHA256 of the exact request bytes. A missing or wrong signature answers 400 and changes nothing. A repeated event answers 200 and changes nothing.",
+				"operationId": "Webhook_razorpay",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [],
+				"summary": "Razorpay webhook",
+				"tags": [
+					"Webhooks"
+				],
+				"x-unthrottled": true
+			}
+		},
 		"/api/v1/webhooks/stripe": {
 			"post": {
 				"description": "Called by Stripe. The `stripe-signature` header is checked against the exact request bytes. A missing, wrong or stale signature answers 400 and changes nothing. A repeated event answers 200 and changes nothing.",
