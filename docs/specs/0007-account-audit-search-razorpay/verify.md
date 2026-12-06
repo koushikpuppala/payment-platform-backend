@@ -35,3 +35,20 @@ _Steps derived from the spec 0007 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 to AC-3 and AC-13 verify steps · AC-4 and AC-5 forgot and reset steps · AC-6 change password step · AC-7 sign out step · AC-8 lock step · AC-9 suspend step · AC-10 rate limits (unit test) · AC-11 UI steps · AC-12 the API tests
+
+## Child 0003 · staff payment search and failure review (row 14)
+
+### UI / manual
+- [ ] Sign in as `staff@example.test` (demo seed) and open `/staff/payments` → only payments of that staff user's branches; the table sorts by Created and Status → AC-1, AC-3, AC-7
+- [ ] Filter by customer part, invoice number, provider reference, status and "Had a failed attempt", then press Apply → the address bar carries the filters and the list narrows; Clear resets it → AC-2, AC-7
+- [ ] Open a payment with a failed attempt → the failure shows in words next to an icon badge, events that failed show "Needs attention" first → AC-4, AC-5, AC-7
+- [ ] Open a payment id from another branch, and a random uuid → the same not found page → AC-4, AC-7
+- [ ] Turn JavaScript off and use the filter form → it still filters → AC-7
+
+### Commands
+- [ ] `GET /api/v1/payments?hasFailedAttempt=false`, `?customer=a`, `?limit=101`, `?sort=amount` as admin → 400 each → AC-2, AC-3
+- [ ] `GET /api/v1/payments/<id>/review` as a customer → 403; as staff of another branch → 404; response has no `payload` key → AC-4, AC-6
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm typecheck`, `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-8
+
+### Acceptance-criteria coverage
+- AC-1 and AC-3 list steps · AC-2 filter steps · AC-4 review and not found steps · AC-5 flagged events step · AC-6 no payload step · AC-7 UI steps · AC-8 the API and component tests

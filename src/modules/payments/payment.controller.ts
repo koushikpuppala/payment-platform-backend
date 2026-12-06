@@ -1,14 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common'
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { IdempotencyKey } from '../../common/decorators/idempotencyKey.decorator.js'
 import { IdempotentRoute } from '../../common/decorators/idempotentRoute.decorator.js'
 import { Message } from '../../common/decorators/message.decorator.js'
 import { RequirePermission } from '../../common/decorators/requirePermission.decorator.js'
+import { ApiPaginatedEnvelope } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiEnvelope } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
 import type { AuthContext } from '../../types/auth.js'
 import { CreatePaymentDto, PaymentDto, PaymentStatusDto } from './dto/createPayment.dto.js'
+import { PaymentReviewDto, PaymentRowDto } from './dto/paymentReview.dto.js'
+import { QueryPaymentDto } from './dto/queryPayment.dto.js'
+import { PaymentSearchService } from './paymentSearch.service.js'
 import { PaymentService } from './payment.service.js'
 
 /**
@@ -18,7 +22,10 @@ import { PaymentService } from './payment.service.js'
 @Controller('payments')
 @ApiTags('Payments')
 export class PaymentController {
-	constructor(private readonly payments: PaymentService) {}
+	constructor(
+		private readonly payments: PaymentService,
+		private readonly search: PaymentSearchService,
+	) {}
 
 	@Post()
 	@RequirePermission('payments.create')
@@ -39,6 +46,34 @@ export class PaymentController {
 		@Body() body: CreatePaymentDto,
 	) {
 		return this.payments.create(auth, key, body)
+	}
+
+	@Get()
+	@RequirePermission('payments.read')
+	@Message('Payments fetched successfully.')
+	@ApiOperation({
+		summary: 'Search payments',
+		description:
+			"Payments in the caller's scope (a customer's own, a staff user's branches, all for an admin). Filters narrow it and never widen it.",
+	})
+	@ApiPaginatedEnvelope(PaymentRowDto)
+	@ApiStandardErrors()
+	list(@CurrentAuth() auth: AuthContext, @Query() query: QueryPaymentDto) {
+		return this.search.list(auth, query)
+	}
+
+	@Get(':id/review')
+	@RequirePermission('payments.reconcile')
+	@Message('Payment review fetched successfully.')
+	@ApiOperation({
+		summary: 'Review one payment',
+		description:
+			'The payment, its invoice, every attempt with its failure, and the provider events (outcome only, never the payload). Staff and admin only. Out of scope answers 404.',
+	})
+	@ApiEnvelope(PaymentReviewDto)
+	@ApiStandardErrors()
+	review(@CurrentAuth() auth: AuthContext, @Param('id', new ParseUUIDPipe()) id: string) {
+		return this.search.review(auth, id)
 	}
 
 	@Get(':id')
