@@ -79,6 +79,7 @@ export class PaymentSearchService {
 				id: row.id,
 				status: row.status,
 				amount: toMoney(row.amountMinor, row.currency),
+				excess: toMoney(row.excessMinor, row.currency),
 				createdAt: row.createdAt.toISOString(),
 				invoiceId: row.invoiceId,
 				invoiceNumber: row.invoice.number,

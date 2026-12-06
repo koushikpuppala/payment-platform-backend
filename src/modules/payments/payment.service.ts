@@ -19,8 +19,9 @@ import {
 import type { AuthContext } from '../../types/auth.js'
 import type { AuditEntry } from '../../types/audit.js'
 import type { CheckoutSession } from '../../types/gateway.js'
-import type { CreateStep } from '../../types/payment.js'
+import type { CheckoutData, CreateStep } from '../../types/payment.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
+import { ReconcileService } from './reconcile.service.js'
 import { GatewayHealthService } from '../gateways/gatewayHealth.service.js'
 import { RoutingService } from '../gateways/routing.service.js'
 import { callProvider } from '../gateways/callProvider.js'
@@ -54,6 +55,7 @@ export class PaymentService {
 		private readonly scope: AccessScopeService,
 		private readonly routing: RoutingService,
 		private readonly health: GatewayHealthService,
+		private readonly reconcile: ReconcileService,
 	) {}
 
 	/**
@@ -82,6 +84,8 @@ export class PaymentService {
 		const requestHash = this.hashOf(body)
 		const entries: AuditEntry[] = []
 
+		await this.settleStaleAttempt(auth, customerId, body.invoiceId)
+
 		const step = await this.decide(
 			auth,
 			customerId,
@@ -105,6 +109,47 @@ export class PaymentService {
 		if (step.kind === 'respond') return this.answer(step.payment, step.attempt)
 
 		return this.callProviderFor(step.payment, step.attempt, step.invoice)
+	}
+
+	/**
+	 * A retry never starts on top of an attempt the provider may have settled (spec 0008 D-AC-2). If the live payment's
+	 * newest attempt is still `pending` but its checkout page has expired, the provider is asked first, outside any
+	 * transaction. Paid: the payment is marked paid and this request answers `409 INVOICE_NOT_PAYABLE`. Expired or
+	 * failed: the attempt is closed and the normal flow adds a new one. Still open or unreachable: nothing changes
+	 * (an unreachable provider answers 503, so a customer is never charged twice by a guess).
+	 */
+	private async settleStaleAttempt(
+		auth: AuthContext,
+		customerId: string,
+		invoiceId: string,
+	): Promise<void> {
+		const live = await this.db.payment.findFirst({
+			where: { invoiceId, customerId, status: PaymentStatus.PENDING },
+			include: { attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 } },
+		})
+		const attempt = live?.attempts[0]
+
+		if (!attempt || attempt.status !== AttemptStatus.PENDING || !attempt.providerReference) return
+
+		const checkout = attempt.checkoutData as Partial<CheckoutData> | null
+		const expiresAt = checkout?.expiresAt ? new Date(checkout.expiresAt).getTime() : null
+
+		if (expiresAt === null || expiresAt > this.clock.now().getTime()) return
+
+		const outcome = await this.reconcile
+			.reconcileAttempt(attempt.id, `user:${auth.userId}`)
+			.catch((error: unknown) => {
+				if (error instanceof GatewayFailure)
+					throw new AppException(
+						'SERVICE_UNAVAILABLE',
+						'The payment provider cannot be reached right now.',
+					)
+
+				throw error
+			})
+
+		if (outcome.result === 'paid')
+			throw new AppException('INVOICE_NOT_PAYABLE', 'This invoice has just been paid.')
 	}
 
 	// Step 1. Locks in the fixed order (invoice, then payment, then attempt), no network call inside.

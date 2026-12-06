@@ -292,9 +292,9 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Retry a failed payment with a new attempt, never silently switching a pending attempt's provider (reconcile the original first), and handle two attempts that both succeed: record both, allocate only up to the amount due, flag the excess for refund or review. Backend and frontend (retry button).
 **Done when:** a retry creates a new attempt on the same payment, a pending attempt is reconciled before a replacement, a double success never over allocates and flags the excess, and each is tested.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop retry and multiple attempts`
-  - [ ] Reconcile a pending attempt before a retry (D-AC-1, D-AC-2)
-  - [ ] Double success, and the Try again button (D-AC-3, D-AC-4)
+- [x] Build it: `/develop retry and multiple attempts`
+  - [x] Reconcile a pending attempt before a retry (D-AC-1, D-AC-2)
+  - [x] Double success, and the Try again button (D-AC-3, D-AC-4)
 - [ ] Verify it: `/check verify retry and multiple attempts`
 - [ ] Test it: `/test retry and multiple attempts`
 - [ ] Review it (fresh model): `/check review retry and multiple attempts`

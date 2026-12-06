@@ -1762,6 +1762,14 @@
 						"example": "Asha Rao",
 						"type": "string"
 					},
+					"excess": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Money"
+							}
+						],
+						"description": "Money collected beyond what the invoice could take, for example a second payment. Refund or review it."
+					},
 					"id": {
 						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
 						"format": "uuid",
@@ -1808,6 +1816,7 @@
 					"id",
 					"status",
 					"amount",
+					"excess",
 					"createdAt",
 					"invoiceId",
 					"invoiceNumber",

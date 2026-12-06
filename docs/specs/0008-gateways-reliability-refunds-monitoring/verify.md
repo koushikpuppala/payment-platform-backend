@@ -52,3 +52,19 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 
 ### Acceptance-criteria coverage
 - E-AC-1 adapter unit tests · E-AC-2 reconcile and repeat steps · E-AC-3 route, scope and scheduled steps · E-AC-4 the audit actor checks
+
+## Part D · retry and multiple attempts (row 19)
+
+### UI / manual
+- [ ] Open a failed payment's status page as the customer → "Try again" is a button, and pressing it opens a new payment page (a new attempt on the same payment) → D-AC-1, D-AC-4
+- [ ] Press Try again twice quickly → one new attempt only → D-AC-4
+
+### Commands
+- [ ] Let a Stripe session pass its expiry, press Pay on the invoice → the old attempt is `failed` (`expired`) and a new `pending` attempt exists on the same payment → D-AC-2
+- [ ] Pay the old session on Stripe, stop the webhook, wait for the expiry, press Pay → 409 `INVOICE_NOT_PAYABLE` and the payment is `paid` → D-AC-2
+- [ ] Stop the provider's network, press Pay after the expiry → 503 and nothing changed → D-AC-2
+- [ ] Two attempts both paid → payment `paid`, one allocation, `excess_minor` equal to the second amount, shown in `GET /api/v1/payments` as `excess` → D-AC-3
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm test`, `pnpm build` in the frontend → green → D-AC-1 to D-AC-4
+
+### Acceptance-criteria coverage
+- D-AC-1 retry step · D-AC-2 expiry, paid and unreachable steps · D-AC-3 double success step · D-AC-4 button steps
