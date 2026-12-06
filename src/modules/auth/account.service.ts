@@ -161,12 +161,16 @@ export class AccountService {
 	async changePassword(auth: AuthContext, dto: ChangePasswordDto): Promise<void> {
 		const user = await this.db.user.findUnique({
 			where: { id: auth.userId },
-			select: { passwordHash: true },
+			select: { passwordHash: true, lockedUntil: true },
 		})
 
 		if (!user) throw new AppException('UNAUTHORIZED', 'Sign in again.')
 
 		const now = this.clock.now()
+
+		// A locked account takes no more guesses, from a stolen session or anyone else.
+		if (this.locks.isLocked(user.lockedUntil, now))
+			throw new AppException('CURRENT_PASSWORD_WRONG', 'The current password is not right.')
 
 		if (!(await this.passwords.verify(user.passwordHash, dto.currentPassword))) {
 			// A stolen session is otherwise a free guessing oracle for the real password.

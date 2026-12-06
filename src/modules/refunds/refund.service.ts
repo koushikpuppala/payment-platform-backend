@@ -22,7 +22,6 @@ import type { AuthContext } from '../../types/auth.js'
 import type { CodedError, GatewayEvent } from '../../types/gateway.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
 import { callProvider } from '../gateways/callProvider.js'
-import { GatewayHealthService } from '../gateways/gatewayHealth.service.js'
 import { GatewayRegistry } from '../gateways/gatewayRegistry.js'
 import { OutboxService } from '../outbox/outbox.service.js'
 import { PaymentProcessingService } from '../payments/paymentProcessing.service.js'
@@ -62,7 +61,6 @@ export class RefundService {
 		private readonly scope: AccessScopeService,
 		private readonly outbox: OutboxService,
 		private readonly gateways: GatewayRegistry,
-		private readonly health: GatewayHealthService,
 		private readonly processing: PaymentProcessingService,
 		private readonly pagination: PaginationService,
 	) {}
@@ -146,15 +144,7 @@ export class RefundService {
 				},
 				signal,
 			),
-		).catch(async (error: unknown) => {
-			await this.health
-				.recordFailure(refund.gateway, 'refund_error', this.clock.now())
-				.catch(() => undefined)
-
-			throw error
-		})
-
-		await this.health.recordSuccess(refund.gateway, this.clock.now()).catch(() => undefined)
+		)
 
 		// Written once, in its own statement, outside the lock order (prisma/AGENTS.md).
 		if (answer.providerRefundId)
@@ -203,7 +193,7 @@ export class RefundService {
 		if (allocation)
 			await tx.$queryRaw`SELECT id FROM allocations WHERE id = ${allocation.id}::uuid FOR NO KEY UPDATE`
 
-		await tx.$queryRaw`SELECT id FROM payment_attempts WHERE id = ${dto.attemptId}::uuid FOR NO KEY UPDATE`
+		await tx.$queryRaw`SELECT id FROM payment_attempts WHERE id = ${dto.attemptId}::uuid AND payment_id = ${dto.paymentId}::uuid FOR NO KEY UPDATE`
 
 		const now = this.clock.now()
 		const known = await tx.idempotencyKey.findUnique({

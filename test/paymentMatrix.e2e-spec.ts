@@ -233,7 +233,6 @@ describe('Payment scenario matrix, every provider (e2e)', () => {
 	let app: INestApplication
 	let db: DatabaseService
 	let worker: OutboxWorker
-	let asha: TestSession
 	let staff: TestSession
 	let invoiceCounter = 0
 
@@ -318,7 +317,7 @@ describe('Payment scenario matrix, every provider (e2e)', () => {
 			adapter.refundAnswer = { providerRefundId: 're_matrix', status: 'pending' }
 		}
 
-		asha = await createSession(app, { role: 'customer', name: 'Asha' })
+		await createSession(app, { role: 'customer', name: 'Asha' })
 		staff = await createSession(app, { role: 'staff' })
 		await db.branch.create({ data: { code: 'MAIN', name: 'Main' } })
 		await db.userBranch.create({

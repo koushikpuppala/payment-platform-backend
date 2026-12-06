@@ -15,6 +15,7 @@ import type {
 import type {
 	RazorpayError,
 	RazorpayLinkPayment,
+	RazorpayRefundEntity,
 	RazorpayWebhookBody,
 } from '../../../../types/razorpay.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
@@ -82,6 +83,12 @@ export class RazorpayAdapter implements GatewayAdapter {
 		const paymentId = payments?.[0]?.payment_id
 
 		if (!paymentId) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
+
+		// The SDK takes no idempotency key, and a timeout does not stop the request. So a refund this id already made at
+		// Razorpay is looked up first: a retry must never refund the same money twice.
+		const known = await this.existingRefund(paymentId, input.refundId)
+
+		if (known) return known
 
 		try {
 			const refund = await this.client.payments.refund(paymentId, {
@@ -156,5 +163,25 @@ export class RazorpayAdapter implements GatewayAdapter {
 		} as Parameters<Razorpay['paymentLink']['all']>[0])
 
 		return found.payment_links?.find(link => link.reference_id === attemptId) ?? null
+	}
+
+	// A refund of this payment made with our refund id (in the notes or as the receipt), if any.
+	private async existingRefund(paymentId: string, refundId: string): Promise<RefundAnswer | null> {
+		const list = await this.client.payments.fetchMultipleRefund(paymentId)
+		const found = (list.items as unknown as RazorpayRefundEntity[]).find(
+			refund => refund.notes?.refund_id === refundId || refund.receipt === refundId,
+		)
+
+		if (!found) return null
+
+		return {
+			providerRefundId: found.id ?? null,
+			status:
+				found.status === 'processed'
+					? 'succeeded'
+					: found.status === 'failed'
+						? 'failed'
+						: 'pending',
+		}
 	}
 }

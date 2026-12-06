@@ -2,11 +2,18 @@
 import { createHmac } from 'node:crypto'
 import { RazorpayAdapter } from './razorpay.adapter.js'
 
-const sdk = vi.hoisted(() => ({ create: vi.fn(), all: vi.fn(), fetch: vi.fn() }))
+const sdk = vi.hoisted(() => ({
+	create: vi.fn(),
+	all: vi.fn(),
+	fetch: vi.fn(),
+	refund: vi.fn(),
+	listRefunds: vi.fn(),
+}))
 
 vi.mock('razorpay', () => ({
 	default: class {
 		paymentLink = { create: sdk.create, all: sdk.all, fetch: sdk.fetch }
+		payments = { refund: sdk.refund, fetchMultipleRefund: sdk.listRefunds }
 	},
 }))
 
@@ -190,5 +197,49 @@ describe('fetchStatus (spec 0008 E-AC-1)', () => {
 				providerReference: 'plink_1',
 			}),
 		).toEqual({ kind, amountMinor: 80_000n, currency: 'INR' })
+	})
+})
+
+describe('createRefund retries (spec 0008 F-AC-3)', () => {
+	const refundInput = {
+		refundId: 'refund-1',
+		attemptId: 'attempt-1',
+		providerReference: 'plink_1',
+		amountMinor: 10_000n,
+		currency: 'INR' as const,
+	}
+
+	beforeEach(() => {
+		sdk.refund.mockReset()
+		sdk.listRefunds.mockReset().mockResolvedValue({ items: [] })
+		sdk.fetch.mockResolvedValue({ id: 'plink_1', payments: [{ payment_id: 'pay_1' }] })
+	})
+
+	it('creates a refund with our id in the notes when none exists', async () => {
+		sdk.refund.mockResolvedValue({ id: 'rfnd_1', status: 'pending' })
+
+		expect(await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)).toEqual({
+			providerRefundId: 'rfnd_1',
+			status: 'pending',
+		})
+		expect(sdk.refund).toHaveBeenCalledWith(
+			'pay_1',
+			expect.objectContaining({ amount: 10_000, notes: { refund_id: 'refund-1' } }),
+		)
+	})
+
+	it('returns the refund Razorpay already made for this id and creates no second one', async () => {
+		sdk.listRefunds.mockResolvedValue({
+			items: [
+				{ id: 'rfnd_other', notes: { refund_id: 'someone-else' } },
+				{ id: 'rfnd_mine', status: 'processed', notes: { refund_id: 'refund-1' } },
+			],
+		})
+
+		expect(await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)).toEqual({
+			providerRefundId: 'rfnd_mine',
+			status: 'succeeded',
+		})
+		expect(sdk.refund).not.toHaveBeenCalled()
 	})
 })

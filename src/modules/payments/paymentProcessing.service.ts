@@ -214,7 +214,11 @@ export class PaymentProcessingService {
 		const refund = await tx.refund.findUniqueOrThrow({ where: { id: known.id } })
 		const attempt = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: refund.attemptId } })
 
-		if (event.amountMinor !== null && event.amountMinor !== refund.amountMinor)
+		if (
+			event.amountMinor === null ||
+			event.amountMinor !== refund.amountMinor ||
+			(event.currency !== null && event.currency !== refund.currency)
+		)
 			return finish(PaymentEventOutcome.FAILED, attempt, 'amount_mismatch')
 
 		const wanted = event.kind === 'refund_succeeded' ? 'SUCCEEDED' : 'FAILED'
@@ -271,12 +275,16 @@ export class PaymentProcessingService {
 
 	// What Stripe says must equal what we asked for. A success event with no amount cannot be trusted either.
 	private mismatch(event: GatewayEvent, attempt: PaymentAttempt): boolean {
-		const needsAmount = event.kind === 'payment_succeeded'
+		// Only a success moves money, so only a success is checked. An expiry or a cancellation reports an amount paid of 0,
+		// which is not a mismatch: it must close the attempt, or the payment could never be retried.
+		if (event.kind !== 'payment_succeeded') return false
 
-		if (event.amountMinor === null ? needsAmount : event.amountMinor !== attempt.amountMinor)
-			return true
-
-		return event.currency === null ? needsAmount : event.currency !== attempt.currency
+		return (
+			event.amountMinor === null ||
+			event.amountMinor !== attempt.amountMinor ||
+			event.currency === null ||
+			event.currency !== attempt.currency
+		)
 	}
 
 	private async applySuccess(

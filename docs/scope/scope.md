@@ -42,7 +42,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 23 | Payment scenario test matrix | Closing | done |
 | 24 | Docker and CI for both repos | Closing | done |
 | 25 | Documentation and assignment report | Closing | done |
-| 26 | Quality review and handover | Closing | planned |
+| 26 | Quality review and handover | Closing | done |
 
 ## Foundations
 
@@ -359,10 +359,10 @@ READMEs, the architecture, payment sequence and ER diagrams as editable Mermaid,
 **Done when:** every item in your deliverables list exists in the right repo and the setup steps work as written.
 - [x] Document it: `/document documentation and assignment report` (see [docs/guides](../guides/))
 
-### 26. Quality review and handover
+### 26. Quality review and handover · done
 Review payment correctness, authorization, database constraints, gateway failure handling, logs, responsive UI, Docker and CI, then record known limitations and what is left.
 **Done when:** the review findings are fixed or listed as known limitations, and the handover note is in both repos.
-- [ ] Review it: `/check review quality review and handover`
+- [x] Review it: `/check review quality review and handover` (see [docs/guides/quality-review-and-handover.md](../guides/quality-review-and-handover.md))
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.

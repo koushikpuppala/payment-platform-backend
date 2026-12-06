@@ -10,8 +10,8 @@ import { OutboxService } from './outbox.service.js'
 const CONTEXT = 'OutboxWorker'
 const BASE_DELAY_MS = 30_000
 const MAX_DELAY_MS = 15 * 60_000
-// A claimed row is leased for this long. If the worker dies mid job, the row simply comes due again.
-const LEASE_MS = 60_000
+// A claimed row is leased for this long: longer than a whole batch of slow provider calls, so it is not claimed twice. If the worker dies mid job, the row simply comes due again.
+const LEASE_MS = 5 * 60_000
 
 /**
  * Runs the rows of the outbox (spec 0008 C-AC-2). A pass claims due rows with `FOR UPDATE SKIP LOCKED` and pushes their
