@@ -1,5 +1,6 @@
 # Local services for development and tests: PostgreSQL, Redis and Mailpit (a fake inbox for outgoing email).
-# Start them with `docker compose up -d --wait`. The app itself runs on your machine with `pnpm start:dev`.
+# Start them with `docker compose up -d --wait`. The app itself runs on your machine with `pnpm start:dev`, or in a
+# container with `docker compose --profile app up --build --wait` (it applies the migrations on start).
 # The e2e tests use a second database, app_test, which `pnpm test:e2e` creates and migrates by itself.
 name: payment-platform-backend
 
@@ -45,6 +46,42 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # The API in a container (profile `app`, so a plain `docker compose up` still starts only the services above).
+  # NODE_ENV is development here on purpose: the image defaults to production, which refuses the demo seed and
+  # demands real secrets. Load demo data once with:
+  #   docker compose --profile app exec -e SEED_DEMO_DATA=true -e SEED_DEMO_PASSWORD=ChangeMe-Demo-12 app node dist/seed.js
+  # Provider keys come from your shell (or a .env file next to this one) and stay empty when not set.
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      NODE_ENV: development
+      PORT: "8080"
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
+      REDIS_URL: redis://redis:6379
+      ORIGIN: http://localhost:3000
+      APP_BASE_URL: http://localhost:3000
+      API_KEY: dev-service-key-change-me
+      JWT_ACCESS_SECRET: dev-only-access-secret-0123456789abcdef0123456789
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      LOG_TO_FILE: "false"
+      SWAGGER_ENABLED: "true"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      CASHFREE_CLIENT_ID: ${CASHFREE_CLIENT_ID:-}
+      CASHFREE_CLIENT_SECRET: ${CASHFREE_CLIENT_SECRET:-}
 
 volumes:
   postgres-data:

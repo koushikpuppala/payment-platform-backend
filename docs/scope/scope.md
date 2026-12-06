@@ -40,7 +40,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 21 | Refunds | Slice 4 | in-progress |
 | 22 | Admin payment monitoring | Slice 5 | in-progress |
 | 23 | Payment scenario test matrix | Closing | done |
-| 24 | Docker and CI for both repos | Closing | planned |
+| 24 | Docker and CI for both repos | Closing | done |
 | 25 | Documentation and assignment report | Closing | planned |
 | 26 | Quality review and handover | Closing | planned |
 
@@ -349,10 +349,10 @@ Confirm every required scenario has a real test and fill the gaps: success, fail
 **Done when:** the matrix is in the docs, each row points at a passing test, and the suite runs in CI.
 - [x] Test it: `/test payment scenario matrix` (matrix in [docs/testing/payment-scenario-matrix.md](../testing/payment-scenario-matrix.md))
 
-### 24. Docker and CI for both repos
+### 24. Docker and CI for both repos · done
 Each repo runs on its own with Docker Compose (database, queue store, app), has health and readiness checks, an environment example, and a CI workflow for install, format, lint, type check, build and tests.
 **Done when:** both repos start from a clean clone with the documented commands and CI is green.
-- [ ] Build it: `/develop Docker and CI for both repos`
+- [x] Build it: `/develop Docker and CI for both repos` (backend `docker compose --profile app up --build --wait`, frontend `docker compose up --build --wait`, CI validates both compose files)
 
 ### 25. Documentation and assignment report
 READMEs, the architecture, payment sequence and ER diagrams as editable Mermaid, auth and RBAC, adapters, routing, webhooks and reconciliation docs, route and role mapping, Stitch references, and the assignment report with assumptions, edge cases, transaction decisions, risks, monitoring, trade offs, limitations and the AI tool usage disclosure.
