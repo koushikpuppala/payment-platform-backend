@@ -92,6 +92,10 @@ export class CashfreeAdapter implements GatewayAdapter {
 			o => o.order_status === 'PAID',
 		)
 
+		// A 5xx or a network error says nothing about the order: throw so the outbox retries.
+		if (orders.status >= 500 || orders.status === 0)
+			throw new GatewayFailure('provider_error', 'The payment provider failed.')
+
 		if (!orders.ok || !paid?.order_id)
 			return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
 
@@ -136,11 +140,16 @@ export class CashfreeAdapter implements GatewayAdapter {
 		}
 	}
 
-	// The refund with this id at Cashfree, or null when there is none.
+	// The refund with this id at Cashfree, or null when there is none (a 404). Any other failure throws, because
+	// "could not look" must never be read as "no refund", or a refund that went through would be sent again.
 	private async refundAnswer(path: string, signal?: AbortSignal): Promise<RefundAnswer | null> {
 		const found = await this.callJson<CashfreeRefundAnswer>('GET', path, signal)
 
-		return found.ok && found.body.refund_status ? this.toRefundAnswer(found.body) : null
+		if (found.ok) return found.body.refund_status ? this.toRefundAnswer(found.body) : null
+
+		if (found.status === 404) return null
+
+		throw new GatewayFailure('provider_error', 'The payment provider failed.')
 	}
 
 	/** The link as Cashfree sees it now. */

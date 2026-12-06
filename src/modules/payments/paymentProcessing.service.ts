@@ -214,6 +214,7 @@ export class PaymentProcessingService {
 		const refund = await tx.refund.findUniqueOrThrow({ where: { id: known.id } })
 		const attempt = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: refund.attemptId } })
 
+		// A missing amount is refused, but a missing currency is allowed: not every provider repeats it on a refund event.
 		if (
 			event.amountMinor === null ||
 			event.amountMinor !== refund.amountMinor ||
@@ -222,6 +223,17 @@ export class PaymentProcessingService {
 			return finish(PaymentEventOutcome.FAILED, attempt, 'amount_mismatch')
 
 		const wanted = event.kind === 'refund_succeeded' ? 'SUCCEEDED' : 'FAILED'
+
+		if (refund.status === 'SUCCEEDED' && wanted === 'FAILED') {
+			// Stripe can move a refund from succeeded to failed later (a closed card). The ledger already says the
+			// customer got the money, so flag it for a person instead of dropping it quietly.
+			this.logger.error('A refund failed after it succeeded', 'PaymentProcessing', {
+				refundId: refund.id,
+				gateway,
+			})
+
+			return finish(PaymentEventOutcome.FAILED, attempt, 'refund_reversed_after_success')
+		}
 
 		if (refund.status !== 'PENDING')
 			return finish(
@@ -273,7 +285,7 @@ export class PaymentProcessingService {
 		return byId ?? byReference
 	}
 
-	// What Stripe says must equal what we asked for. A success event with no amount cannot be trusted either.
+	// What the provider says must equal what we asked for. A success event with no amount cannot be trusted either.
 	private mismatch(event: GatewayEvent, attempt: PaymentAttempt): boolean {
 		// Only a success moves money, so only a success is checked. An expiry or a cancellation reports an amount paid of 0,
 		// which is not a mismatch: it must close the attempt, or the payment could never be retried.
@@ -364,6 +376,26 @@ export class PaymentProcessingService {
 				excessMinor: (payment.excessMinor + amount - allocated).toString(),
 			},
 		})
+
+		// A late success for an old attempt can arrive while a newer checkout is still open. Close it here, so the
+		// customer is not handed a second page to pay on (the provider's own page is not touched inside a transaction).
+		const others = await tx.paymentAttempt.findMany({
+			where: { paymentId: payment.id, id: { not: attempt.id }, status: { in: IN_FLIGHT } },
+		})
+
+		for (const other of others) {
+			await tx.paymentAttempt.update({
+				where: { id: other.id },
+				data: { status: AttemptStatus.FAILED, failureCode: 'payment_settled', completedAt: now },
+			})
+			entries.push({
+				action: 'UPDATE',
+				entity: 'payment_attempt',
+				entityId: other.id,
+				oldData: { status: other.status.toLowerCase() },
+				newData: { status: 'failed', failureCode: 'payment_settled' },
+			})
+		}
 
 		if (allocated > 0n) {
 			const allocation = await tx.allocation.create({

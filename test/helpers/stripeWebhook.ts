@@ -70,7 +70,9 @@ export const refundEvent = (
 	refund: {
 		id: string
 		providerId?: string
-		amount: number
+		/** `null` leaves the amount out, as a malformed event would. */
+		amount: number | null
+		currency?: string
 		status: 'succeeded' | 'failed' | 'pending'
 	},
 	options: { id?: string } = {},
@@ -87,8 +89,8 @@ export const refundEvent = (
 			object: {
 				id: refund.providerId ?? 're_test_1',
 				object: 'refund',
-				amount: refund.amount,
-				currency: 'inr',
+				...(refund.amount === null ? {} : { amount: refund.amount }),
+				currency: refund.currency ?? 'inr',
 				status: refund.status,
 				metadata: { refund_id: refund.id },
 			},

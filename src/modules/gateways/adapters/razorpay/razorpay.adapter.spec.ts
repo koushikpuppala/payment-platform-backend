@@ -228,6 +228,35 @@ describe('createRefund retries (spec 0008 F-AC-3)', () => {
 		)
 	})
 
+	it('refunds the captured payment of the link, not a failed try listed first', async () => {
+		sdk.fetch.mockResolvedValue({
+			id: 'plink_1',
+			payments: [
+				{ payment_id: 'pay_failed', status: 'failed' },
+				{ payment_id: 'pay_ok', status: 'captured' },
+			],
+		})
+		sdk.refund.mockResolvedValue({ id: 'rfnd_1', status: 'pending' })
+
+		await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)
+
+		expect(sdk.refund).toHaveBeenCalledWith('pay_ok', expect.anything())
+	})
+
+	it('is failed with no_payment when no payment of the link was captured', async () => {
+		sdk.fetch.mockResolvedValue({
+			id: 'plink_1',
+			payments: [{ payment_id: 'pay_failed', status: 'failed' }],
+		})
+
+		expect(await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)).toEqual({
+			providerRefundId: null,
+			status: 'failed',
+			failureCode: 'no_payment',
+		})
+		expect(sdk.refund).not.toHaveBeenCalled()
+	})
+
 	it('returns the refund Razorpay already made for this id and creates no second one', async () => {
 		sdk.listRefunds.mockResolvedValue({
 			items: [
@@ -241,5 +270,34 @@ describe('createRefund retries (spec 0008 F-AC-3)', () => {
 			status: 'succeeded',
 		})
 		expect(sdk.refund).not.toHaveBeenCalled()
+	})
+
+	it('reads up to 100 refunds, not the default page of 10', async () => {
+		sdk.refund.mockResolvedValue({ id: 'rfnd_1', status: 'pending' })
+
+		await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)
+
+		expect(sdk.listRefunds).toHaveBeenCalledWith('pay_1', { count: 100 })
+	})
+
+	it('looks again after a refusal and returns a refund that appeared meanwhile', async () => {
+		sdk.listRefunds.mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce({
+			items: [{ id: 'rfnd_late', status: 'pending', notes: { refund_id: 'refund-1' } }],
+		})
+		sdk.refund.mockRejectedValue({ statusCode: 400 })
+
+		expect(await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)).toEqual({
+			providerRefundId: 'rfnd_late',
+			status: 'pending',
+		})
+	})
+
+	it('is failed only when the refusal stands after the second lookup', async () => {
+		sdk.refund.mockRejectedValue({ statusCode: 400 })
+
+		expect(await new RazorpayAdapter('k', 's', SECRET).createRefund(refundInput)).toMatchObject({
+			status: 'failed',
+			failureCode: 'refund_refused',
+		})
 	})
 })

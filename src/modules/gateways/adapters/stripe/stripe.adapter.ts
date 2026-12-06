@@ -84,14 +84,20 @@ export class StripeAdapter implements GatewayAdapter {
 		if (!intent) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
 
 		try {
-			const refund = await this.client.refunds.create(
-				{
-					payment_intent: intent,
-					amount: Number(input.amountMinor),
-					metadata: { refund_id: input.refundId },
-				},
-				{ idempotencyKey: `refund-${input.refundId}` },
-			)
+			// Stripe keeps an idempotency key for 24 hours only, and a requeued job can be older. Look first.
+			const existing = (
+				await this.client.refunds.list({ payment_intent: intent, limit: 100 })
+			).data.find(row => row.metadata?.refund_id === input.refundId)
+			const refund =
+				existing ??
+				(await this.client.refunds.create(
+					{
+						payment_intent: intent,
+						amount: Number(input.amountMinor),
+						metadata: { refund_id: input.refundId },
+					},
+					{ idempotencyKey: `refund-${input.refundId}` },
+				))
 
 			return {
 				providerRefundId: refund.id,
@@ -126,7 +132,9 @@ export class StripeAdapter implements GatewayAdapter {
 					? 'paid'
 					: session.status === 'expired'
 						? 'expired'
-						: 'pending',
+						: session.status === 'complete' && session.payment_status === 'unpaid'
+							? 'failed' // a delayed payment method that did not go through
+							: 'pending',
 			amountMinor: typeof session.amount_total === 'number' ? BigInt(session.amount_total) : null,
 			currency: currency === 'INR' || currency === 'USD' ? currency : null,
 		}

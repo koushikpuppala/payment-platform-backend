@@ -132,6 +132,24 @@ describe('verifyWebhook', () => {
 		expect(adapter().verifyWebhook(Buffer.from(text), signed(text))?.kind).toBe(kind)
 	})
 
+	it('maps an expired link that paid nothing, with an amount of 0 paise', () => {
+		const text = JSON.stringify({
+			type: 'PAYMENT_LINK_EVENT',
+			data: {
+				link_id: 'l',
+				link_status: 'EXPIRED',
+				link_amount_paid: '0.00',
+				link_currency: 'INR',
+				link_notes: { attempt_id: input.attemptId },
+			},
+		})
+
+		expect(adapter().verifyWebhook(Buffer.from(text), signed(text))).toMatchObject({
+			kind: 'payment_expired',
+			amountMinor: 0n,
+		})
+	})
+
 	it('refuses a missing, wrong, tampered, stale or future signature, and fails closed with no secret', () => {
 		const buffer = Buffer.from(body)
 
@@ -258,6 +276,47 @@ describe('createRefund retries (spec 0008 F-AC-3)', () => {
 		expect(await adapter().createRefund(refundInput)).toMatchObject({
 			status: 'failed',
 			failureCode: 'refund_refused',
+		})
+	})
+
+	it('throws, so the outbox retries, when the lookup after a refusal fails with a 5xx', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => orders())
+				.mockResolvedValueOnce(reply(404, {}))
+				.mockResolvedValueOnce(reply(409, { code: 'refund_id_already_exists' }))
+				.mockResolvedValueOnce(reply(503, {})),
+		)
+
+		await expect(adapter().createRefund(refundInput)).rejects.toMatchObject({
+			code: 'provider_error',
+		})
+	})
+
+	it('throws, and posts nothing, when the first lookup fails with a 5xx', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => orders())
+				.mockResolvedValueOnce(reply(502, {})),
+		)
+
+		await expect(adapter().createRefund(refundInput)).rejects.toMatchObject({
+			code: 'provider_error',
+		})
+		expect(
+			vi.mocked(fetch).mock.calls.every(([, init]) => (init as RequestInit).method === 'GET'),
+		).toBe(true)
+	})
+
+	it('throws when the orders lookup fails with a 5xx instead of calling it no_payment', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(reply(500, {})))
+
+		await expect(adapter().createRefund(refundInput)).rejects.toMatchObject({
+			code: 'provider_error',
 		})
 	})
 })

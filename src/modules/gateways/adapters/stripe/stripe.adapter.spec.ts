@@ -1,10 +1,14 @@
 import { StripeAdapter } from './stripe.adapter.js'
 
 const create = vi.hoisted(() => vi.fn())
+const retrieve = vi.hoisted(() => vi.fn())
+const refundCreate = vi.hoisted(() => vi.fn())
+const refundList = vi.hoisted(() => vi.fn())
 
 vi.mock('stripe', () => ({
 	default: class {
-		checkout = { sessions: { create } }
+		checkout = { sessions: { create, retrieve } }
+		refunds = { create: refundCreate, list: refundList }
 	},
 }))
 
@@ -21,7 +25,12 @@ const input = {
 }
 
 describe('StripeAdapter', () => {
-	beforeEach(() => create.mockReset())
+	beforeEach(() => {
+		create.mockReset()
+		retrieve.mockReset()
+		refundCreate.mockReset()
+		refundList.mockReset()
+	})
 
 	it('opens a payment mode session built from the attempt (AC-5)', async () => {
 		create.mockResolvedValue({
@@ -69,6 +78,51 @@ describe('StripeAdapter', () => {
 
 		await expect(new StripeAdapter('sk_test_x', 1000).createCheckout(input)).rejects.toMatchObject({
 			code: 'provider_error',
+		})
+	})
+
+	describe('createRefund', () => {
+		const refundInput = {
+			refundId: 'r-1',
+			attemptId: 'attempt-1',
+			providerReference: 'cs_test_1',
+			amountMinor: 5_000n,
+			currency: 'INR' as const,
+		}
+
+		beforeEach(() => retrieve.mockResolvedValue({ payment_intent: 'pi_1' }))
+
+		it('reuses a refund Stripe already made for our refund id, even past the key window', async () => {
+			refundList.mockResolvedValue({
+				data: [
+					{ id: 're_other', status: 'succeeded', metadata: { refund_id: 'r-9' } },
+					{ id: 're_1', status: 'succeeded', metadata: { refund_id: 'r-1' } },
+				],
+			})
+
+			expect(await new StripeAdapter('sk_test_x', 1000).createRefund(refundInput)).toMatchObject({
+				providerRefundId: 're_1',
+				status: 'succeeded',
+			})
+			expect(refundCreate).not.toHaveBeenCalled()
+		})
+
+		it('creates the refund when none matches', async () => {
+			refundList.mockResolvedValue({ data: [] })
+			refundCreate.mockResolvedValue({ id: 're_2', status: 'pending' })
+
+			expect(await new StripeAdapter('sk_test_x', 1000).createRefund(refundInput)).toMatchObject({
+				providerRefundId: 're_2',
+				status: 'pending',
+			})
+			expect(refundCreate).toHaveBeenCalledOnce()
+		})
+
+		it('throws when the lookup fails, so the outbox tries again and never creates blind', async () => {
+			refundList.mockRejectedValue(new Error('network'))
+
+			await expect(new StripeAdapter('sk_test_x', 1000).createRefund(refundInput)).rejects.toThrow()
+			expect(refundCreate).not.toHaveBeenCalled()
 		})
 	})
 })
