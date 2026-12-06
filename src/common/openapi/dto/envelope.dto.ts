@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger'
 import { PaginationMetaDto } from './pagination.dto.js'
 
 /** The fields every success answer has. A concrete `<Name>Envelope` schema adds the typed `result`. */
@@ -29,4 +29,11 @@ export class PageEnvelopeBaseDto extends EnvelopeBaseDto {
 
 	@ApiProperty({ type: PaginationMetaDto })
 	pagination!: PaginationMetaDto
+}
+
+/** A success answer with nothing to return: `result` is always `null` (the `NullEnvelope` schema). */
+@ApiSchema({ name: 'NullEnvelope' })
+export class NullEnvelopeDto extends EnvelopeBaseDto {
+	@ApiProperty({ type: 'string', nullable: true, enum: [null], example: null })
+	result!: null
 }

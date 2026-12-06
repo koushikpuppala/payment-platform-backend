@@ -43,6 +43,7 @@ describe('ResponseInterceptor', () => {
 
 	it('leaves result out when nothing is returned', async () => {
 		expect(await run(undefined)).not.toHaveProperty('result')
+		expect(await run(null)).toMatchObject({ result: null })
 	})
 
 	it('uses the @Message text when there is one', async () => {

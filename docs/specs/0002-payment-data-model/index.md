@@ -1,7 +1,7 @@
 # 0002. Payment data model
 
 **Date**: 2026-12-04
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

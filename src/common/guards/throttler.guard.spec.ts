@@ -9,6 +9,10 @@ class TestGuard extends AppThrottlerGuard {
 	refuse(context: ExecutionContext, detail: ThrottlerLimitDetail) {
 		return this.throwThrottlingException(context, detail)
 	}
+
+	trackerFor(request: Record<string, unknown>) {
+		return this.getTracker(request)
+	}
 }
 
 const run = (timeToBlockExpire: number, throttlerName = 'default') => {
@@ -54,5 +58,44 @@ describe('AppThrottlerGuard', () => {
 
 			expect(headers['Retry-After']).toBe('1')
 		}
+	})
+})
+
+// covers: spec 0005 AC-13, AC-14 (the key a limit counts under is the reduced client address)
+describe('AppThrottlerGuard tracker', () => {
+	const guard = new TestGuard([], {} as ThrottlerStorage, new Reflector())
+	const context = (clientIp: string) => ({ context: { clientIp, userAgent: '', trusted: true } })
+
+	it('counts the client address the trust middleware decided', async () => {
+		await expect(guard.trackerFor({ ...context('198.51.100.7'), ip: '10.0.0.1' })).resolves.toBe(
+			'198.51.100.7',
+		)
+	})
+
+	it('counts an IPv6 client by its /64, so one network is one bucket', async () => {
+		const a = await guard.trackerFor(context('2001:db8:1:2::a'))
+		const b = await guard.trackerFor(context('2001:db8:1:2:ffff::1'))
+
+		expect(a).toBe('2001:db8:1:2::/64')
+		expect(b).toBe(a)
+	})
+
+	it('counts an IPv4 mapped IPv6 client as its IPv4 address', async () => {
+		await expect(guard.trackerFor(context('::ffff:198.51.100.7'))).resolves.toBe('198.51.100.7')
+	})
+
+	it('reduces the req.ip fallback the same way when there is no context', async () => {
+		await expect(guard.trackerFor({ ip: '2001:db8:9:9::5' })).resolves.toBe('2001:db8:9:9::/64')
+		await expect(guard.trackerFor({ ip: '::ffff:10.0.0.2' })).resolves.toBe('10.0.0.2')
+	})
+
+	it('falls back to the req.ip when the context holds an empty address', async () => {
+		await expect(guard.trackerFor({ ...context(''), ip: '198.51.100.9' })).resolves.toBe(
+			'198.51.100.9',
+		)
+	})
+
+	it('gives an empty key, and does not throw, when nothing is known', async () => {
+		await expect(guard.trackerFor({})).resolves.toBe('')
 	})
 })

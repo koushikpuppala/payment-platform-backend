@@ -92,6 +92,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
       REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-only-access-secret-0123456789abcdef0123456789
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7.0.1

@@ -1,9 +1,9 @@
-import request from 'supertest'
 import { DatabaseService } from '../src/database/database.service.js'
 import { createApp } from './app.js'
 import { resetDatabase } from './resetDatabase.js'
 import { ProbeService } from './probe/probe.service.js'
 import { useEnv } from './env.js'
+import { createSession, withBearer } from './helpers/signIn.js'
 
 type AuditRow = {
 	action: string
@@ -26,11 +26,15 @@ const startApp = async (env: Record<string, string | undefined>) => {
 	await resetDatabase(db)
 	app.get(ProbeService).reset()
 
+	// Every route needs a signed in user now. An admin, because the audit log is admin only.
+	const admin = await createSession(app, { role: 'admin' })
+
 	return {
 		app,
 		db,
+		admin,
 		probes: app.get(ProbeService),
-		http: () => request(app.getHttpServer()),
+		http: () => withBearer(app, admin.accessToken),
 		stop: async () => {
 			settings.restore()
 			await app.close()
@@ -64,7 +68,7 @@ describe('Audit log, switched on (e2e)', () => {
 		expect(rows[0]).toMatchObject({
 			oldData: null,
 			newData: { title: 'First' },
-			actor: 'anonymous',
+			actor: `user:${ctx.admin.userId}`,
 		})
 		expect(rows[1]).toMatchObject({ oldData: { title: 'First' }, newData: { title: 'Renamed' } })
 		expect(rows[2]).toMatchObject({ oldData: { title: 'Renamed' }, newData: null })
@@ -100,7 +104,7 @@ describe('Audit log, switched on (e2e)', () => {
 })
 
 describe('Audit log, who made the change (e2e)', () => {
-	it('records the API key as the actor when the guard is on', async () => {
+	it('records the signed in user as the actor when the service key guard is on', async () => {
 		const ctx = await startApp({ AUDIT_LOG_ENABLED: 'true', API_KEY: 'secret-key' })
 
 		try {
@@ -111,7 +115,9 @@ describe('Audit log, who made the change (e2e)', () => {
 				.send({ title: 'Keyed' })
 				.expect(201)
 
-			expect(await ctx.db.auditLog.findFirst()).toMatchObject({ actor: 'api-key' })
+			expect(await ctx.db.auditLog.findFirst({ where: { entity: 'probe' } })).toMatchObject({
+				actor: `user:${ctx.admin.userId}`,
+			})
 		} finally {
 			await ctx.stop()
 		}

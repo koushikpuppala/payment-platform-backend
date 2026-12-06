@@ -62,7 +62,10 @@ export class ResponseInterceptor implements NestInterceptor<unknown, ApiResponse
 						pagination: data.pagination,
 					}
 
-				if (data === undefined || data === null) return body
+				// Nothing returned: no `result`. An explicit `null` (sign out) is an answer, so it is kept.
+				if (data === undefined) return body
+
+				if (data === null) return { ...body, result: null }
 
 				return Array.isArray(data)
 					? { ...body, result: data, count: data.length }

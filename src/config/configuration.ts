@@ -4,6 +4,9 @@ import type { LogLevel } from '../types/logger.js'
 
 const LOG_LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error']
 
+/** The shortest access token secret production accepts (HS256 wants a key as long as its 256 bit hash). */
+const MIN_SECRET_BYTES = 32
+
 /**
  * Every setting the app reads from the environment, read once and typed.
  * Add a setting here (and to .env.example) instead of reading process.env in other files.
@@ -18,6 +21,13 @@ export class Configuration {
 	readonly apiKey = this.optional('API_KEY')
 	readonly trustProxy = parseTrustProxy(process.env.TRUST_PROXY)
 	readonly storageDir = this.get('STORAGE_DIR', 'storage')
+
+	// Sign in (spec 0005). The access token is signed with the secret. Times are whole seconds or days.
+	readonly jwtAccessSecret = this.required('JWT_ACCESS_SECRET')
+	readonly accessTokenTtlSeconds = this.positiveInteger('ACCESS_TOKEN_TTL_SECONDS', 900)
+	readonly sessionIdleDays = this.positiveInteger('SESSION_IDLE_DAYS', 7)
+	readonly sessionMaxDays = this.positiveInteger('SESSION_MAX_DAYS', 30)
+	readonly refreshReuseGraceSeconds = this.positiveInteger('REFRESH_REUSE_GRACE_SECONDS', 10)
 
 	// Logging: always on. LOG_TO_FILE only decides whether it also writes rotating files.
 	readonly logLevel = this.logLevelFrom(process.env.LOG_LEVEL)
@@ -58,6 +68,11 @@ export class Configuration {
 		if (this.origin.some(origin => origin.trim() === '*'))
 			problems.push('ORIGIN is "*": list the exact websites allowed to call the API')
 
+		if (Buffer.byteLength(this.jwtAccessSecret) < MIN_SECRET_BYTES)
+			problems.push(
+				`JWT_ACCESS_SECRET is shorter than ${MIN_SECRET_BYTES} bytes: use 32 random bytes`,
+			)
+
 		if (this.sentry.enabled && !this.sentry.dsn)
 			problems.push('ENABLE_SENTRY is true but SENTRY_DSN is empty')
 
@@ -84,6 +99,20 @@ export class Configuration {
 		const value = process.env[key]
 
 		return value ? Number.parseInt(value, 10) : fallback
+	}
+
+	// A setting that must be a whole number above zero. Fails at startup instead of signing tokens that never expire.
+	private positiveInteger(key: string, fallback: number): number {
+		const value = process.env[key]
+
+		if (!value) return fallback
+
+		const parsed = Number(value)
+
+		if (!Number.isInteger(parsed) || parsed <= 0)
+			throw new Error(`${key} must be a whole number above zero`)
+
+		return parsed
 	}
 
 	private boolean(key: string, fallback: boolean): boolean {

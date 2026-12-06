@@ -8,7 +8,7 @@ import {
 	DECORATORS,
 } from '@nestjs/swagger'
 import type { SchemaMetadata } from '../../../types/openapi.js'
-import { EnvelopeBaseDto, PageEnvelopeBaseDto } from '../dto/envelope.dto.js'
+import { EnvelopeBaseDto, NullEnvelopeDto, PageEnvelopeBaseDto } from '../dto/envelope.dto.js'
 import { PaginationMetaDto } from '../dto/pagination.dto.js'
 import { X_PAGINATED } from '../openapi.constants.js'
 
@@ -58,3 +58,10 @@ export const ApiPaginatedEnvelope = (payload: Type) =>
 		ApiResponse({ status: 200, description: 'Success.', type: envelopeFor(payload, true) }),
 		ApiExtension(X_PAGINATED, true),
 	)
+
+/**
+ * Documents a success answer whose `result` is always `null` (sign out): the standard envelope, with the
+ * `NullEnvelope` schema. Pass the status when it is not 200.
+ */
+export const ApiNullEnvelope = (status = 200) =>
+	ApiResponse({ status, description: 'Success. `result` is always null.', type: NullEnvelopeDto })

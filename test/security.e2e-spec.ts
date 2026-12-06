@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common'
-import request from 'supertest'
 import { createApp } from './app.js'
 import { useEnv } from './env.js'
+import { createSession, withBearer } from './helpers/signIn.js'
 
 const startApp = async (env: Record<string, string | undefined>) => {
 	const settings = useEnv()
@@ -9,9 +9,11 @@ const startApp = async (env: Record<string, string | undefined>) => {
 	settings.set(env)
 
 	const app: INestApplication = await createApp()
+	// Signed in over the services, not HTTP, so setting up never uses the rate limit these tests count.
+	const { accessToken } = await createSession(app)
 
 	return {
-		http: () => request(app.getHttpServer()),
+		http: () => withBearer(app, accessToken),
 		stop: async () => {
 			settings.restore()
 			await app.close()
@@ -89,6 +91,25 @@ describe('Rate limiting (e2e)', () => {
 
 		try {
 			for (let i = 0; i < 4; i++) await ctx.http().get('/api/v1/probe').expect(200)
+		} finally {
+			await ctx.stop()
+		}
+	})
+
+	it('also switches off the stricter limit for writes', async () => {
+		const ctx = await startApp({
+			THROTTLE_ENABLED: 'false',
+			THROTTLE_LIMIT: '100',
+			THROTTLE_WRITE_LIMIT: '1',
+		})
+
+		try {
+			for (let i = 0; i < 4; i++)
+				await ctx
+					.http()
+					.post('/api/v1/probe')
+					.send({ title: `n${i}` })
+					.expect(201)
 		} finally {
 			await ctx.stop()
 		}

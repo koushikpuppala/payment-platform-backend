@@ -2,6 +2,8 @@
 export type StandardErrorOptions = {
 	/** No API key needed (health): drops 401 and 403. */
 	public?: boolean
+	/** Needs the service key but no signed in user (register, sign in, refresh, sign out): other 401 wording, no bearer. */
+	anonymous?: boolean
 	/** Outside the rate limit: drops 429. */
 	unthrottled?: boolean
 }

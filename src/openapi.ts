@@ -12,6 +12,7 @@ Object.assign(process.env, {
 	DATABASE_URL: 'postgresql://placeholder:placeholder@localhost:5432/placeholder',
 	REDIS_URL: 'redis://localhost:6379',
 	API_KEY: '',
+	JWT_ACCESS_SECRET: 'openapi-placeholder-secret-0123456789abcdef',
 	LOG_TO_FILE: 'false',
 	ENABLE_SENTRY: 'false',
 	SWAGGER_ENABLED: 'false',

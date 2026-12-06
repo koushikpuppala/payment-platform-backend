@@ -19,3 +19,6 @@ export const isNotFoundError = (error: unknown): boolean => codeOf(error) === 'P
 /** True when the database cannot be reached, so the API should answer 503 instead of 500. */
 export const isDatabaseUnavailableError = (error: unknown): boolean =>
 	UNAVAILABLE_CODES.has(codeOf(error) ?? '')
+
+/** True when an insert or update broke a unique key (Prisma code P2002). The database decides races, not a read. */
+export const isUniqueViolation = (error: unknown): boolean => codeOf(error) === 'P2002'
