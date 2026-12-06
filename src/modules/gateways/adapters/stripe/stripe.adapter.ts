@@ -8,6 +8,8 @@ import type {
 	GatewayHeaders,
 	FetchStatusInput,
 	ProviderStatus,
+	CreateRefundInput,
+	RefundAnswer,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './stripeEvent.js'
@@ -64,6 +66,52 @@ export class StripeAdapter implements GatewayAdapter {
 			providerReference: session.id,
 			checkoutUrl: session.url,
 			expiresAt: new Date(session.expires_at * 1000).toISOString(),
+		}
+	}
+
+	/**
+	 * Refunds part of a paid Checkout Session through its payment intent. Our refund id is Stripe's idempotency key and is
+	 * kept in the metadata, so the refund event can find our row. A request Stripe refuses (a bad amount, an already
+	 * refunded charge) is `failed`; a network or server error throws, so the outbox tries again.
+	 */
+	async createRefund(input: CreateRefundInput): Promise<RefundAnswer> {
+		const session = await this.client.checkout.sessions.retrieve(input.providerReference)
+		const intent =
+			typeof session.payment_intent === 'string'
+				? session.payment_intent
+				: session.payment_intent?.id
+
+		if (!intent) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
+
+		try {
+			const refund = await this.client.refunds.create(
+				{
+					payment_intent: intent,
+					amount: Number(input.amountMinor),
+					metadata: { refund_id: input.refundId },
+				},
+				{ idempotencyKey: `refund-${input.refundId}` },
+			)
+
+			return {
+				providerRefundId: refund.id,
+				status:
+					refund.status === 'succeeded'
+						? 'succeeded'
+						: refund.status === 'failed' || refund.status === 'canceled'
+							? 'failed'
+							: 'pending',
+				failureCode: refund.failure_reason ?? undefined,
+			}
+		} catch (error) {
+			if (error instanceof Stripe.errors.StripeInvalidRequestError)
+				return {
+					providerRefundId: null,
+					status: 'failed',
+					failureCode: error.code ?? 'refund_refused',
+				}
+
+			throw error
 		}
 	}
 

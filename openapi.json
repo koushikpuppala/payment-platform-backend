@@ -456,6 +456,41 @@
 				],
 				"type": "object"
 			},
+			"CreateRefundRequest": {
+				"properties": {
+					"amount": {
+						"description": "In minor units (paise, cents). At most what is still refundable on the attempt.",
+						"minimum": 1,
+						"type": "integer"
+					},
+					"attemptId": {
+						"description": "The succeeded attempt to refund.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"paymentId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"reason": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/RefundReason"
+							}
+						],
+						"description": "`EXCESS_COLLECTION` refunds money collected beyond the invoice. The others reverse part of what was allocated to the invoice."
+					}
+				},
+				"required": [
+					"paymentId",
+					"attemptId",
+					"amount",
+					"reason"
+				],
+				"type": "object"
+			},
 			"CreateUserRequest": {
 				"properties": {
 					"branchIds": {
@@ -528,6 +563,7 @@
 					"IDEMPOTENCY_KEY_REUSED",
 					"ROLE_NOT_ALLOWED",
 					"CURRENT_PASSWORD_WRONG",
+					"REFUND_EXCEEDS_REFUNDABLE",
 					"RATE_LIMITED",
 					"INTERNAL_ERROR",
 					"GATEWAY_ERROR",
@@ -2167,6 +2203,173 @@
 					"refreshToken"
 				],
 				"type": "object"
+			},
+			"Refund": {
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"attemptId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"completedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"failureCode": {
+						"example": "refund_refused",
+						"nullable": true,
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"paymentId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"reason": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/RefundReason"
+							}
+						]
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/RefundStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"paymentId",
+					"attemptId",
+					"amount",
+					"status",
+					"reason",
+					"failureCode",
+					"createdAt",
+					"completedAt"
+				],
+				"type": "object"
+			},
+			"RefundEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/Refund"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"RefundPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/Refund"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
+			"RefundReason": {
+				"enum": [
+					"CUSTOMER_REQUEST",
+					"EXCESS_COLLECTION",
+					"OTHER"
+				],
+				"type": "string"
+			},
+			"RefundStatus": {
+				"enum": [
+					"PENDING",
+					"SUCCEEDED",
+					"FAILED"
+				],
+				"type": "string"
 			},
 			"RegisterRequest": {
 				"properties": {
@@ -5397,6 +5600,288 @@
 				"tags": [
 					"Payments"
 				]
+			}
+		},
+		"/api/v1/refunds": {
+			"get": {
+				"description": "Refunds of payments the caller may see.",
+				"operationId": "Refund_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "-createdAt",
+							"enum": [
+								"createdAt",
+								"status",
+								"-createdAt",
+								"-status"
+							],
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "status",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/RefundStatus"
+						}
+					},
+					{
+						"in": "query",
+						"name": "paymentId",
+						"required": false,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RefundPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "List refunds",
+				"tags": [
+					"Refunds"
+				],
+				"x-paginated": true
+			},
+			"post": {
+				"description": "Reserves the money at once and asks the provider in the background. The refund is `PENDING` until a verified provider answer. `EXCESS_COLLECTION` refunds money collected beyond the invoice, the other reasons reverse part of what was allocated to it. The caller must be able to see the payment (staff: their branches).",
+				"operationId": "Refund_create",
+				"parameters": [
+					{
+						"description": "A unique key for this attempt. Send the same key to retry safely.",
+						"in": "header",
+						"name": "Idempotency-Key",
+						"required": true,
+						"schema": {
+							"maxLength": 64,
+							"minLength": 8,
+							"pattern": "^[A-Za-z0-9_-]{8,64}$",
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CreateRefundRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RefundEnvelope"
+								}
+							}
+						},
+						"description": "Success.",
+						"headers": {
+							"Idempotent-Replayed": {
+								"description": "Set to `true` when this is the stored answer of an earlier request with the same key.",
+								"schema": {
+									"example": "true",
+									"type": "string"
+								}
+							}
+						}
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "IDEMPOTENCY_KEY_IN_FLIGHT: a request with this key is still being processed."
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "IDEMPOTENCY_KEY_REUSED: this key was already used with a different request body."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Refund part or all of a succeeded attempt",
+				"tags": [
+					"Refunds"
+				],
+				"x-idempotent": true
 			}
 		},
 		"/api/v1/users": {

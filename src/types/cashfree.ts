@@ -14,7 +14,15 @@ export type CashfreeLink = {
 export type CashfreeWebhookBody = {
 	type?: string
 	event_time?: string
-	data?: CashfreeLink
+	data?: CashfreeLink & {
+		refund?: {
+			refund_id?: string
+			cf_refund_id?: string | number
+			refund_status?: string
+			refund_amount?: number | string
+			refund_currency?: string
+		}
+	}
 }
 
 /** What one call to Cashfree answered: the link, or a plain refusal (never the raw body). */

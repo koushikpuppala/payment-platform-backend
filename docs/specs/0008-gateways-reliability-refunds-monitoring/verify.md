@@ -68,3 +68,21 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 
 ### Acceptance-criteria coverage
 - D-AC-1 retry step · D-AC-2 expiry, paid and unreachable steps · D-AC-3 double success step · D-AC-4 button steps
+
+## Part F · refunds (row 21)
+
+### Commands
+- [ ] Pay an invoice, then `POST /api/v1/refunds` as staff with `{ paymentId, attemptId, amount: 20000, reason: "CUSTOMER_REQUEST" }` and an `Idempotency-Key` → 201 `PENDING`; the allocation `reversed_minor`, payment and attempt `refunded_minor` moved; a `refund.create` job is queued → F-AC-1, F-AC-2
+- [ ] With the worker on, the job asks the provider and the refund gets a `provider_refund_id` → F-AC-3
+- [ ] After the provider's refund event (Stripe `refund.updated` succeeded) → refund `SUCCEEDED`, invoice allocated down and credited up by the amount, one credit note, the invoice still `paid` → F-AC-4
+- [ ] The same event twice, and a later `failed` event → no second credit note → F-AC-4
+- [ ] A provider refusal → refund `FAILED` with a code, every counter back where it was → F-AC-3
+- [ ] More than refundable, a second refund past the remaining amount, two parallel refunds for the same money → 422 `REFUND_EXCEEDS_REFUNDABLE` for the loser → F-AC-1
+- [ ] Refund the whole invoice → status `credited` → F-AC-4
+- [ ] `EXCESS_COLLECTION` with no excess → 422; with excess → 201, no credit note → F-AC-2
+- [ ] A customer token → 403; staff of another branch → 404; the same key and body → the same refund; the same key with another amount → 422 → F-AC-1
+- [ ] `GET /api/v1/refunds?paymentId=<id>&status=PENDING` → the refund; the counter check (`pnpm test:e2e` runs `assertCountersConsistent`) → F-AC-5
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) → green → F-AC-1 to F-AC-5
+
+### Acceptance-criteria coverage
+- F-AC-1 cap and access steps · F-AC-2 reservation and excess steps · F-AC-3 provider and refusal steps · F-AC-4 event steps · F-AC-5 list step

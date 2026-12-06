@@ -318,10 +318,10 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Admin creates a full or partial refund through the provider adapter, refund status updates from webhooks, and excess collections can be refunded. API only, the refund screen is Deferred. Backend.
 **Done when:** a refund cannot exceed what was collected, its status follows the provider's events, allocation and invoice balance stay correct, and `refunds.create` is required and tested.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop refunds`
-  - [ ] Create a refund with the cap and allocation split (F-AC-1, F-AC-2)
-  - [ ] Adapter refunds and the outbox handler (F-AC-3)
-  - [ ] Refund events, reversal, credit note and list route (F-AC-4, F-AC-5)
+- [x] Build it: `/develop refunds`
+  - [x] Create a refund with the cap and allocation split (F-AC-1, F-AC-2)
+  - [x] Adapter refunds and the outbox handler (F-AC-3)
+  - [x] Refund events, reversal, credit note and list route (F-AC-4, F-AC-5)
 - [ ] Verify it: `/check verify refunds`
 - [ ] Test it: `/test refunds`
 - [ ] Review it (fresh model): `/check review refunds`

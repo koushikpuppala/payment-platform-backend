@@ -31,6 +31,7 @@ export const ERROR_CODES = {
 	IDEMPOTENCY_KEY_REUSED: { status: 422 },
 	ROLE_NOT_ALLOWED: { status: 422 },
 	CURRENT_PASSWORD_WRONG: { status: 422 },
+	REFUND_EXCEEDS_REFUNDABLE: { status: 422 },
 	RATE_LIMITED: { status: 429 },
 	INTERNAL_ERROR: { status: 500 },
 	GATEWAY_ERROR: { status: 502 },

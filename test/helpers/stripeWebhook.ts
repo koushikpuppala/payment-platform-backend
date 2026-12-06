@@ -64,3 +64,37 @@ export const postWebhook = (app: INestApplication, body: string, header?: string
 
 	return (header ? call.set('stripe-signature', header) : call).send(body)
 }
+
+/** A signed Stripe `refund.updated` event for one of our refunds (our id rides in the metadata). */
+export const refundEvent = (
+	refund: {
+		id: string
+		providerId?: string
+		amount: number
+		status: 'succeeded' | 'failed' | 'pending'
+	},
+	options: { id?: string } = {},
+) => {
+	counter += 1
+
+	const event = {
+		id: options.id ?? `evt_refund_${counter}`,
+		object: 'event',
+		api_version: '2025-01-01',
+		created: Math.floor(Date.now() / 1000),
+		type: 'refund.updated',
+		data: {
+			object: {
+				id: refund.providerId ?? 're_test_1',
+				object: 'refund',
+				amount: refund.amount,
+				currency: 'inr',
+				status: refund.status,
+				metadata: { refund_id: refund.id },
+			},
+		},
+	}
+	const body = JSON.stringify(event)
+
+	return { id: event.id, body, header: signBody(body) }
+}

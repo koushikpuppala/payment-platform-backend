@@ -9,6 +9,8 @@ import type {
 	GatewayHeaders,
 	FetchStatusInput,
 	ProviderStatus,
+	CreateRefundInput,
+	RefundAnswer,
 } from '../../../../types/gateway.js'
 import type { RazorpayWebhookBody } from '../../../../types/razorpay.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
@@ -63,6 +65,43 @@ export class RazorpayAdapter implements GatewayAdapter {
 			providerReference: link.id,
 			checkoutUrl: link.short_url,
 			expiresAt: new Date((link.expire_by ?? input.expiresAtSeconds) * 1000).toISOString(),
+		}
+	}
+
+	/**
+	 * Refunds part of the payment made through a link. Our refund id is the receipt and is kept in the notes, so the
+	 * refund event can find our row. A 4xx from Razorpay is `failed`; anything else throws and is retried.
+	 */
+	async createRefund(input: CreateRefundInput): Promise<RefundAnswer> {
+		const link = await this.client.paymentLink.fetch(input.providerReference)
+		const payments = link.payments as unknown as { payment_id?: string }[] | null
+		const paymentId = payments?.[0]?.payment_id
+
+		if (!paymentId) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
+
+		try {
+			const refund = await this.client.payments.refund(paymentId, {
+				amount: Number(input.amountMinor),
+				receipt: input.refundId,
+				notes: { refund_id: input.refundId },
+			})
+
+			return {
+				providerRefundId: refund.id,
+				status:
+					refund.status === 'processed'
+						? 'succeeded'
+						: refund.status === 'failed'
+							? 'failed'
+							: 'pending',
+			}
+		} catch (error) {
+			const status = (error as { statusCode?: number }).statusCode
+
+			if (status !== undefined && status >= 400 && status < 500)
+				return { providerRefundId: null, status: 'failed', failureCode: 'refund_refused' }
+
+			throw error
 		}
 	}
 

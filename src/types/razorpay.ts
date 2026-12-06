@@ -3,6 +3,15 @@ export type RazorpayWebhookBody = {
 	event: string
 	created_at?: number
 	payload?: {
+		refund?: {
+			entity?: {
+				id?: string
+				amount?: number
+				currency?: string
+				status?: string
+				notes?: { refund_id?: string }
+			}
+		}
 		payment_link?: {
 			entity?: {
 				id?: string

@@ -18,6 +18,16 @@ const kindOf = (event: Stripe.Event, session: Stripe.Checkout.Session | null): G
 			return 'payment_failed'
 		case 'checkout.session.expired':
 			return 'payment_expired'
+		case 'refund.updated':
+		case 'refund.failed': {
+			const refund = event.data.object as Stripe.Refund
+
+			if (refund.status === 'succeeded') return 'refund_succeeded'
+
+			return refund.status === 'failed' || refund.status === 'canceled'
+				? 'refund_failed'
+				: 'ignored'
+		}
 		default:
 			return 'ignored'
 	}
@@ -25,6 +35,7 @@ const kindOf = (event: Stripe.Event, session: Stripe.Checkout.Session | null): G
 
 /** Stripe's event to ours. Stripe's currency is lowercase, ours is upper case, and an unknown one becomes null. */
 export const toGatewayEvent = (event: Stripe.Event): GatewayEvent => {
+	const refund = event.type.startsWith('refund.') ? (event.data.object as Stripe.Refund) : null
 	const session = event.type.startsWith('checkout.session.')
 		? (event.data.object as Stripe.Checkout.Session)
 		: null
@@ -34,12 +45,16 @@ export const toGatewayEvent = (event: Stripe.Event): GatewayEvent => {
 		createdAt: new Date(event.created * 1000),
 		kind: kindOf(event, session),
 		attemptId: session?.metadata?.attempt_id ?? null,
+		refundId: refund?.metadata?.refund_id ?? null,
+		providerRefundId: refund?.id ?? null,
 		providerReference: session?.id ?? null,
 		amountMinor:
-			session?.amount_total === null || session?.amount_total === undefined
-				? null
-				: BigInt(session.amount_total),
-		currency: asCurrency(session?.currency?.toUpperCase()),
+			refund?.amount !== undefined
+				? BigInt(refund.amount)
+				: session?.amount_total === null || session?.amount_total === undefined
+					? null
+					: BigInt(session.amount_total),
+		currency: asCurrency((session?.currency ?? refund?.currency)?.toUpperCase()),
 		payload: event,
 	}
 }

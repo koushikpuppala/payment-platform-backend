@@ -18,6 +18,7 @@ import type { AuditEntry } from '../../types/audit.js'
 import type { GatewayEvent } from '../../types/gateway.js'
 import type { ProcessResult } from '../../types/payment.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
+import { settleRefund } from './refundSettlement.js'
 import { outstandingMinor } from '../invoices/invoice.mapper.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -125,6 +126,9 @@ export class PaymentProcessingService {
 		// Any other event type has nothing to apply (AC-8).
 		if (event.kind === 'ignored') return finish(PaymentEventOutcome.DUPLICATE_STATE, null)
 
+		if (event.kind === 'refund_succeeded' || event.kind === 'refund_failed')
+			return this.applyRefundEvent(tx, gateway, event, entries, now, finish)
+
 		const found = await this.findAttempt(tx, gateway, event)
 
 		if (!found) return finish(PaymentEventOutcome.UNMATCHED, null)
@@ -167,6 +171,81 @@ export class PaymentProcessingService {
 				// A delayed payment method that is not paid yet: nothing to change (AC-6).
 				return finish(PaymentEventOutcome.DUPLICATE_STATE, attempt)
 		}
+	}
+
+	/**
+	 * A refund event (spec 0008 F-AC-4). The refund is found by our id from the metadata, else by the provider's refund
+	 * id. Locks follow the root order: invoice, payment, allocation, attempt, refund. A refund that is no longer pending is
+	 * not touched: the same answer again is a repeat, the opposite answer is stale. An amount that differs from the
+	 * refund's is recorded as a mismatch and changes nothing.
+	 */
+	private async applyRefundEvent(
+		tx: Prisma.TransactionClient,
+		gateway: Gateway,
+		event: GatewayEvent,
+		entries: AuditEntry[],
+		now: Date,
+		finish: (
+			outcome: PaymentEventOutcome,
+			attempt: PaymentAttempt | null,
+			error?: string,
+		) => Promise<ProcessResult>,
+	): Promise<ProcessResult> {
+		const known =
+			event.refundId && UUID.test(event.refundId)
+				? await tx.refund.findFirst({ where: { id: event.refundId, gateway } })
+				: event.providerRefundId
+					? await tx.refund.findFirst({
+							where: { gateway, providerRefundId: event.providerRefundId },
+						})
+					: null
+
+		if (!known) return finish(PaymentEventOutcome.UNMATCHED, null)
+
+		await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${known.invoiceId}::uuid FOR NO KEY UPDATE`
+		await tx.$queryRaw`SELECT id FROM payments WHERE id = ${known.paymentId}::uuid FOR NO KEY UPDATE`
+
+		if (known.allocationId)
+			await tx.$queryRaw`SELECT id FROM allocations WHERE id = ${known.allocationId}::uuid FOR NO KEY UPDATE`
+
+		await tx.$queryRaw`SELECT id FROM payment_attempts WHERE id = ${known.attemptId}::uuid FOR NO KEY UPDATE`
+		await tx.$queryRaw`SELECT id FROM refunds WHERE id = ${known.id}::uuid FOR NO KEY UPDATE`
+
+		const refund = await tx.refund.findUniqueOrThrow({ where: { id: known.id } })
+		const attempt = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: refund.attemptId } })
+
+		if (event.amountMinor !== null && event.amountMinor !== refund.amountMinor)
+			return finish(PaymentEventOutcome.FAILED, attempt, 'amount_mismatch')
+
+		const wanted = event.kind === 'refund_succeeded' ? 'SUCCEEDED' : 'FAILED'
+
+		if (refund.status !== 'PENDING')
+			return finish(
+				refund.status === wanted ? PaymentEventOutcome.DUPLICATE_STATE : PaymentEventOutcome.STALE,
+				attempt,
+			)
+
+		// The provider may say why it failed. Only a short code of letters is kept, never free text.
+		const said = (event.payload as { failureCode?: string } | null)?.failureCode
+		const code = said && /^[a-z_]{1,40}$/.test(said) ? said : undefined
+
+		await settleRefund(
+			tx,
+			refund,
+			event.kind === 'refund_succeeded' ? 'succeeded' : 'failed',
+			now,
+			entries,
+			code,
+		)
+
+		// Every row that moved was changed by this one event: keep the provider's own id on the refund for support.
+		if (event.providerRefundId && !refund.providerRefundId)
+			await tx.refund.update({
+				where: { id: refund.id },
+				data: { providerRefundId: event.providerRefundId },
+			})
+
+		return finish(PaymentEventOutcome.APPLIED, attempt)
 	}
 
 	// Our own id in the metadata first, then the provider's session id. Both present must name the same attempt.
