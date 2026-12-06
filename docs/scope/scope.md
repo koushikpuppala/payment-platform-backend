@@ -264,9 +264,9 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Admin enables or disables gateways and sets weights; the backend picks the gateway from the customer's verified billing country. Outside India only Stripe is eligible. In India the weights apply among enabled gateways. Gateway health is recorded and shown, and an unhealthy gateway can be skipped for new attempts. Secrets never leave the server. Backend and frontend (admin screens).
 **Done when:** weights are validated and persisted with each attempt, a country sent only by the frontend is ignored, international payments always use Stripe, a disabled gateway never receives new attempts, and the spread follows the weights in a test.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop gateway configuration and weighted routing`
-  - [ ] Health recording and weighted `RoutingService` (B-AC-2 to B-AC-4)
-  - [ ] `PUT /gateways/:gateway` with health in the list (B-AC-1)
+- [x] Build it: `/develop gateway configuration and weighted routing`
+  - [x] Health recording and weighted `RoutingService` (B-AC-2 to B-AC-4)
+  - [x] `PUT /gateways/:gateway` with health in the list (B-AC-1)
 - [ ] Verify it: `/check verify gateway configuration and weighted routing`
 - [ ] Test it: `/test gateway configuration and weighted routing`
 - [ ] Review it (fresh model): `/check review gateway configuration and weighted routing`

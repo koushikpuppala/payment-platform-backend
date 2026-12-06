@@ -136,11 +136,21 @@ describe('Roles, permissions and ownership (e2e)', () => {
 		it('lists the three gateway configs for an admin, with no secret', async () => {
 			const { body } = await as('admin').get('/api/v1/gateways').expect(200)
 
-			expect(body.result).toEqual([
-				{ gateway: 'STRIPE', enabled: true, weight: 100 },
-				{ gateway: 'RAZORPAY', enabled: false, weight: 0 },
-				{ gateway: 'CASHFREE', enabled: false, weight: 0 },
+			expect(
+				body.result.map(
+					(row: { gateway: string; enabled: boolean; weight: number; available: boolean }) => [
+						row.gateway,
+						row.enabled,
+						row.weight,
+					],
+				),
+			).toEqual([
+				['STRIPE', true, 100],
+				['RAZORPAY', false, 0],
+				['CASHFREE', false, 0],
 			])
+			expect(body.result[0].health).toMatchObject({ status: 'HEALTHY', consecutiveFailures: 0 })
+			expect(JSON.stringify(body)).not.toMatch(/key|secret/i)
 		})
 
 		it('lets any signed in user read /auth/me', async () => {

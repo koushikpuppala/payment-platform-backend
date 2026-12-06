@@ -635,6 +635,10 @@
 			},
 			"GatewayConfig": {
 				"properties": {
+					"available": {
+						"description": "True when this deployment has the provider keys, so it can take payments.",
+						"type": "boolean"
+					},
 					"enabled": {
 						"example": true,
 						"type": "boolean"
@@ -646,8 +650,11 @@
 							}
 						]
 					},
+					"health": {
+						"$ref": "#/components/schemas/GatewayHealth"
+					},
 					"weight": {
-						"description": "The share of traffic among enabled gateways. Changing it arrives in row 17.",
+						"description": "The share of INR traffic among enabled, healthy gateways. 0 when disabled.",
 						"example": 100,
 						"type": "integer"
 					}
@@ -655,7 +662,46 @@
 				"required": [
 					"gateway",
 					"enabled",
-					"weight"
+					"weight",
+					"available",
+					"health"
+				],
+				"type": "object"
+			},
+			"GatewayConfigEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/GatewayConfig"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
 				],
 				"type": "object"
 			},
@@ -708,6 +754,54 @@
 					"result"
 				],
 				"type": "object"
+			},
+			"GatewayHealth": {
+				"properties": {
+					"consecutiveFailures": {
+						"example": 0,
+						"type": "integer"
+					},
+					"lastErrorCode": {
+						"example": "timeout",
+						"nullable": true,
+						"type": "string"
+					},
+					"lastFailureAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"lastSuccessAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/GatewayHealthStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"status",
+					"consecutiveFailures",
+					"lastErrorCode",
+					"lastSuccessAt",
+					"lastFailureAt"
+				],
+				"type": "object"
+			},
+			"GatewayHealthStatus": {
+				"enum": [
+					"HEALTHY",
+					"DEGRADED",
+					"DOWN"
+				],
+				"type": "string"
 			},
 			"HealthStatus": {
 				"properties": {
@@ -2130,6 +2224,24 @@
 						"type": "string"
 					}
 				},
+				"type": "object"
+			},
+			"UpdateGatewayRequest": {
+				"properties": {
+					"enabled": {
+						"type": "boolean"
+					},
+					"weight": {
+						"description": "Above 0 when enabled, 0 when disabled.",
+						"maximum": 100,
+						"minimum": 0,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"enabled",
+					"weight"
+				],
 				"type": "object"
 			},
 			"UpdateUserStatusRequest": {
@@ -3899,6 +4011,112 @@
 					"Gateways"
 				],
 				"x-paginated": true
+			}
+		},
+		"/api/v1/gateways/{gateway}": {
+			"put": {
+				"description": "An enabled gateway needs a weight above 0 and provider keys on this server. The last enabled gateway cannot be switched off. Applies to the next attempt.",
+				"operationId": "Gateway_update",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "gateway",
+						"required": true,
+						"schema": {
+							"$ref": "#/components/schemas/Gateway"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UpdateGatewayRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/GatewayConfigEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Switch a gateway on or off and set its weight",
+				"tags": [
+					"Gateways"
+				]
 			}
 		},
 		"/api/v1/invoices": {

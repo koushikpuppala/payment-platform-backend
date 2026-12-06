@@ -12,3 +12,16 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 
 ### Acceptance-criteria coverage
 - A-AC-1 and A-AC-2 adapter unit tests and the sandbox step · A-AC-3 webhook steps and the API tests · A-AC-4 allow list test
+
+## Part B · gateway configuration and weighted routing (row 17)
+
+### Commands
+- [ ] As admin, `GET /api/v1/gateways` → three gateways with `enabled`, `weight`, `available` and `health`; as staff and customer → 403 → B-AC-1
+- [ ] `PUT /api/v1/gateways/RAZORPAY` `{ "enabled": true, "weight": 40 }` → 200 and one `gateway_config` audit row; `{ "enabled": true, "weight": 0 }`, `{ "enabled": false, "weight": 10 }`, a gateway with no keys, switching the last gateway off, weight 101 → 422 or 400 each → B-AC-1
+- [ ] With Stripe off and Razorpay on, pay an INR invoice → a `rzp.io` page; a USD invoice → still Stripe → B-AC-2
+- [ ] `select routing_snapshot from payment_attempts` → `reason`, `weights` and `roll` on each attempt → B-AC-2
+- [ ] Make a gateway fail three times (wrong keys) → `gateway_health` shows `degraded`, five times → `down`, and new INR payments skip it; one success sets it back to `healthy` → B-AC-3
+- [ ] `pnpm test` (the 10,000 roll spread test), `pnpm test:e2e`, `pnpm openapi:generate` (no diff) → green → B-AC-1 to B-AC-4
+
+### Acceptance-criteria coverage
+- B-AC-1 config steps · B-AC-2 routing steps · B-AC-3 health step · B-AC-4 the spread test and the disabled gateway step

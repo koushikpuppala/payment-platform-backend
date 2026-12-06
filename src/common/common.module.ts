@@ -7,6 +7,7 @@ import type { Request } from 'express'
 import type { AuthLimitName } from '../types/throttle.js'
 import { Configuration } from '../config/configuration.js'
 import { AuthCoreModule } from './auth/authCore.module.js'
+import { RandomModule } from './random/random.module.js'
 import { ClockModule } from './clock/clock.module.js'
 import { AUTH_THROTTLE_KEY } from './decorators/authThrottle.decorator.js'
 import { GlobalExceptionFilter } from './filters/globalException.filter.js'
@@ -63,6 +64,7 @@ const authThrottler = (
 	imports: [
 		StorageModule,
 		ClockModule,
+		RandomModule,
 		AuthCoreModule,
 		// Rate limiting: a limit per client IP per minute, and a stricter one for requests that change data.
 		// Both read their numbers from the environment (THROTTLE_LIMIT, THROTTLE_WRITE_LIMIT) on each request.
