@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import helmet from 'helmet'
 import { bodyParserErrorHandler } from './common/middlewares/bodyParserError.middleware.js'
 import { RequestContextMiddleware } from './common/middlewares/requestContext.middleware.js'
-import { RequestIdMiddleware } from './common/middlewares/requestId.middleware.js'
+import { createTrustedContextMiddleware } from './common/middlewares/trustedContext.middleware.js'
 import { byPath, mountApiDocs } from './common/openapi/mountApiDocs.js'
 import { createValidationPipe } from './common/pipes/validation.pipe.js'
 import { Configuration } from './config/configuration.js'
@@ -16,14 +16,15 @@ export const configureApp = (app: INestApplication): INestApplication => {
 	const config = app.get(Configuration)
 	const express = app.getHttpAdapter().getInstance()
 
-	// Express treats req.ip as the proxy's address unless told how many proxies to trust.
+	// Left off on purpose (TRUST_PROXY stays unset): Express would believe `x-forwarded-for` from any caller.
+	// The client address comes from `createTrustedContextMiddleware`, which believes it only with the service key.
 	express.set('trust proxy', config.trustProxy)
 
 	// Parse the query string with Node's plain parser. The default one (qs) turns `?a[b][c]=1` into nested
 	// objects, which is a way to send expensive or surprising input. Our DTOs only take flat values.
 	express.set('query parser', 'simple')
 
-	app.use(new RequestIdMiddleware().use)
+	app.use(createTrustedContextMiddleware(config))
 	app.use(new RequestContextMiddleware().use)
 
 	// Limit the size of a JSON body, and answer too large or broken bodies with the standard JSON error.

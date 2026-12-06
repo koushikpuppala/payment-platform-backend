@@ -23,6 +23,8 @@ export default defineConfig({
 			LOG_LEVEL: 'error',
 			LOG_TO_FILE: 'false',
 			API_KEY: '',
+			// A fixed fake secret, long enough for the production check, so sign in tokens work in every test.
+			JWT_ACCESS_SECRET: 'e2e-only-access-secret-0123456789abcdef0123456789',
 			AUDIT_LOG_ENABLED: 'true',
 			THROTTLE_ENABLED: 'false',
 		},

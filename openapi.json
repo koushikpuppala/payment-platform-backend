@@ -130,6 +130,127 @@
 				],
 				"type": "object"
 			},
+			"AuthResult": {
+				"properties": {
+					"tokens": {
+						"$ref": "#/components/schemas/SessionTokens"
+					},
+					"user": {
+						"$ref": "#/components/schemas/AuthUser"
+					}
+				},
+				"required": [
+					"user",
+					"tokens"
+				],
+				"type": "object"
+			},
+			"AuthResultEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/AuthResult"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"AuthUser": {
+				"properties": {
+					"email": {
+						"example": "asha@example.com",
+						"format": "email",
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"name": {
+						"description": "The customer name, or null for staff and admin, who have no customer record.",
+						"example": "Asha Rao",
+						"nullable": true,
+						"type": "string"
+					},
+					"role": {
+						"description": "The role name: `customer`, `staff` or `admin`.",
+						"example": "customer",
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"email",
+					"role",
+					"name"
+				],
+				"type": "object"
+			},
+			"AuthUserEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/AuthUser"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
 			"Currency": {
 				"enum": [
 					"INR",
@@ -145,9 +266,13 @@
 					"IDEMPOTENCY_KEY_REQUIRED",
 					"IDEMPOTENCY_KEY_INVALID",
 					"UNAUTHORIZED",
+					"INVALID_CREDENTIALS",
+					"INVALID_REFRESH_TOKEN",
 					"FORBIDDEN",
+					"ACCOUNT_SUSPENDED",
 					"NOT_FOUND",
 					"CONFLICT",
+					"EMAIL_TAKEN",
 					"IDEMPOTENCY_KEY_IN_FLIGHT",
 					"PAYLOAD_TOO_LARGE",
 					"UNSUPPORTED_MEDIA_TYPE",
@@ -286,6 +411,28 @@
 				],
 				"type": "object"
 			},
+			"LoginRequest": {
+				"properties": {
+					"email": {
+						"example": "asha@example.com",
+						"format": "email",
+						"maxLength": 254,
+						"type": "string"
+					},
+					"password": {
+						"description": "1 to 128 characters. The 12 character minimum is a register rule only, so an older, shorter password can still sign in.",
+						"format": "password",
+						"maxLength": 128,
+						"minLength": 1,
+						"type": "string"
+					}
+				},
+				"required": [
+					"email",
+					"password"
+				],
+				"type": "object"
+			},
 			"Money": {
 				"properties": {
 					"amount": {
@@ -306,6 +453,48 @@
 				"required": [
 					"amount",
 					"currency"
+				],
+				"type": "object"
+			},
+			"NullEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"enum": [
+							null
+						],
+						"example": null,
+						"nullable": true,
+						"type": "string"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
 				],
 				"type": "object"
 			},
@@ -415,6 +604,129 @@
 					"timestamp",
 					"endpoint",
 					"result"
+				],
+				"type": "object"
+			},
+			"RefreshResult": {
+				"properties": {
+					"tokens": {
+						"$ref": "#/components/schemas/SessionTokens"
+					}
+				},
+				"required": [
+					"tokens"
+				],
+				"type": "object"
+			},
+			"RefreshResultEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/RefreshResult"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"RefreshTokenRequest": {
+				"properties": {
+					"refreshToken": {
+						"description": "The refresh token from the last register, sign in or refresh answer.",
+						"maxLength": 512,
+						"minLength": 1,
+						"type": "string"
+					}
+				},
+				"required": [
+					"refreshToken"
+				],
+				"type": "object"
+			},
+			"RegisterRequest": {
+				"properties": {
+					"email": {
+						"description": "Trimmed and lowercased before it is stored or compared.",
+						"example": "asha@example.com",
+						"format": "email",
+						"maxLength": 254,
+						"type": "string"
+					},
+					"name": {
+						"description": "Trimmed before it is stored.",
+						"example": "Asha Rao",
+						"maxLength": 100,
+						"minLength": 1,
+						"type": "string"
+					},
+					"password": {
+						"description": "12 to 128 characters, counted as Unicode code points. No composition rules. Not trimmed. Normalised to NFKC before it is hashed.",
+						"format": "password",
+						"maxLength": 128,
+						"minLength": 12,
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"email",
+					"password"
+				],
+				"type": "object"
+			},
+			"SessionTokens": {
+				"properties": {
+					"accessToken": {
+						"description": "A signed token for `Authorization: Bearer`. Never keep it where browser scripts can read it.",
+						"type": "string"
+					},
+					"accessTokenExpiresIn": {
+						"description": "Whole seconds from now until the access token expires.",
+						"example": 900,
+						"type": "integer"
+					},
+					"refreshToken": {
+						"description": "The single use refresh token. Null only when a refresh arrived twice within the grace window: then the first answer holds the current one.",
+						"nullable": true,
+						"type": "string"
+					},
+					"refreshTokenExpiresIn": {
+						"description": "Whole seconds from now until the session expires if it stays unused.",
+						"example": 604800,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"accessToken",
+					"accessTokenExpiresIn",
+					"refreshToken",
+					"refreshTokenExpiresIn"
 				],
 				"type": "object"
 			}
@@ -660,7 +972,7 @@
 								}
 							}
 						},
-						"description": "The API key is missing or wrong."
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
 					},
 					"403": {
 						"content": {
@@ -701,11 +1013,467 @@
 						"description": "Unexpected failure. The text is always `Internal Server Error`."
 					}
 				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
 				"summary": "List audit log entries",
 				"tags": [
 					"Audit logs"
 				],
 				"x-paginated": true
+			}
+		},
+		"/api/v1/auth/login": {
+			"post": {
+				"description": "Works for every role. A wrong password and an unknown email give the same `INVALID_CREDENTIALS` answer.",
+				"operationId": "Auth_login",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LoginRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AuthResultEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Sign in",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/logout": {
+			"post": {
+				"description": "Ends the session of the refresh token. Always answers 200, even for an unknown or already ended token. The access token of that session stops working at once.",
+				"operationId": "Auth_logout",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RefreshTokenRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NullEnvelope"
+								}
+							}
+						},
+						"description": "Success. `result` is always null."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Sign out",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/me": {
+			"get": {
+				"operationId": "Auth_me",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AuthUserEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "The signed in user",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/refresh": {
+			"post": {
+				"description": "A refresh token works once. Sent a second time within the grace window it returns a new access token and `refreshToken: null`. Later it ends that session. Unknown, expired, revoked and reused tokens all answer `INVALID_REFRESH_TOKEN`.",
+				"operationId": "Auth_refresh",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RefreshTokenRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RefreshResultEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Swap a refresh token for new tokens",
+				"tags": [
+					"Auth"
+				]
+			}
+		},
+		"/api/v1/auth/register": {
+			"post": {
+				"description": "Creates a customer account and signs it in. Only the `customer` role can be created here.",
+				"operationId": "Auth_register",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RegisterRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AuthResultEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the credentials or token are not valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is wrong, or the account is suspended."
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The email is already registered (`EMAIL_TAKEN`)."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"summary": "Register a customer",
+				"tags": [
+					"Auth"
+				]
 			}
 		}
 	},

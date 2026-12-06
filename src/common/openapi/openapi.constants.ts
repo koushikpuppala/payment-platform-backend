@@ -6,7 +6,7 @@ export const API_VERSION = '1'
 /** The security scheme of the Next to backend service key. Same name as the header the guard reads. */
 export const API_KEY_HEADER = 'x-api-key'
 
-/** The bearer scheme for user sessions. Operations start naming it when the sign in spec lands. */
+/** The bearer scheme for user sessions. Every protected operation names it together with the service key. */
 export const BEARER_SCHEME = 'bearer'
 
 /** Where the Swagger page and the raw document are served (without the global prefix, so they are explicit). */

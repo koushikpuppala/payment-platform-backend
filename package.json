@@ -28,14 +28,17 @@
 		"db:migrate:deploy": "prisma migrate deploy",
 		"db:studio": "prisma studio",
 		"db:format": "prisma format",
+		"db:seed": "nest build && node dist/seed.js",
 		"db:drift": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma --script --exit-code"
 	},
 	"dependencies": {
 		"@nestjs/common": "~12.6.3",
 		"@nestjs/core": "~12.6.3",
+		"@nestjs/jwt": "~12.0.5",
 		"@nestjs/platform-express": "~12.6.3",
 		"@nestjs/swagger": "~12.1.3",
 		"@nestjs/throttler": "~6.8.0",
+		"@node-rs/argon2": "~2.2.2",
 		"@prisma/adapter-pg": "~7.10.1",
 		"@prisma/client": "~7.10.1",
 		"@sentry/nestjs": "~11.23.0",

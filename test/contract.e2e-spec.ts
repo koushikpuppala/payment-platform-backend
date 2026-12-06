@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { INestApplication } from '@nestjs/common'
-import request from 'supertest'
 import { ERROR_CODES } from '../src/common/errors/errorCodes.js'
 import { buildOpenApiDocument } from '../src/common/openapi/buildOpenApiDocument.js'
 import { serializeOpenApiDocument } from '../src/common/openapi/sortKeys.js'
 import type { OperationObject } from '../src/types/openapi.js'
 import { createApp } from './app.js'
 import { useEnv } from './env.js'
+import { createSession, withBearer } from './helpers/signIn.js'
 
 const committed = readFileSync(resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8')
 
@@ -17,10 +17,11 @@ const startApp = async (env: Record<string, string | undefined> = {}) => {
 	settings.set(env)
 
 	const app: INestApplication = await createApp()
+	const { accessToken } = await createSession(app)
 
 	return {
 		app,
-		http: () => request(app.getHttpServer()),
+		http: () => withBearer(app, accessToken),
 		stop: async () => {
 			settings.restore()
 			await app.close()
@@ -107,6 +108,37 @@ describe('API contract (e2e)', () => {
 			expect(Money.properties.amount).toMatchObject({ type: 'integer', format: 'int64' })
 			expect(Money.properties.currency.enum ?? Money.properties.currency.allOf).toBeDefined()
 			expect(committed).not.toMatch(/"type": "number"/)
+		})
+
+		// covers: spec 0005 AC-12
+		it('names the service key and the bearer on every protected operation, the key alone on anonymous ones, and nothing on public ones', () => {
+			const document = buildOpenApiDocument(ctx.app)
+			const anonymous = new Set([
+				'/api/v1/auth/register',
+				'/api/v1/auth/login',
+				'/api/v1/auth/refresh',
+				'/api/v1/auth/logout',
+			])
+			const seen = { protectedOps: 0, anonymousOps: 0, publicOps: 0 }
+
+			// The document level requirement is the service key alone: it is what an anonymous route keeps.
+			expect(document.security).toEqual([{ 'x-api-key': [] }])
+
+			for (const { path, operation } of apiOperations(document)) {
+				if (Array.isArray(operation.security) && operation.security.length === 0) {
+					seen.publicOps++
+				} else if (anonymous.has(path)) {
+					expect(operation.security, path).toBeUndefined()
+					seen.anonymousOps++
+				} else {
+					expect(operation.security, path).toEqual([{ 'x-api-key': [], bearer: [] }])
+					seen.protectedOps++
+				}
+			}
+
+			expect(seen.protectedOps).toBeGreaterThan(0)
+			expect(seen.publicOps).toBeGreaterThan(0)
+			expect(seen.anonymousOps).toBeGreaterThan(0)
 		})
 
 		it('lists the standard errors on every operation, minus what cannot happen on it', () => {

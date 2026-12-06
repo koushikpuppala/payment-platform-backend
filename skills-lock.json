@@ -7,6 +7,48 @@
       "source": "aws/agent-toolkit-for-aws",
       "sourceType": "github"
     },
+    "auth-implementation-patterns": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "c53f2130133d8e4f36ee586442d4aefd92fb356a205ee1e48c4a86f7911cbe56",
+      "skillPath": "plugins/developer-essentials/skills/auth-implementation-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "email-and-password-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e",
+      "skillPath": "better-auth/emailAndPassword/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "hashing-passwords": {
+      "commit": "a82763a6e7e6c9c8e001951b9fb71a6166b53480",
+      "computedHash": "e8c81d3aa4e03859e61a6ec8d480ff195965333278a55f45e3a9f782ccdd249c",
+      "skillPath": "typescript/skills/hashing-passwords/SKILL.md",
+      "source": "djankies/claude-configs",
+      "sourceType": "github"
+    },
+    "jwt": {
+      "commit": "6a74cf03a8a86dc7d993ead3091b41123dbd0181",
+      "computedHash": "7d92c9a539a36b4fbf8a26b47ac1eccc40a991a27df24fa5b2c0b4c4e3816d52",
+      "skillPath": "skills/security/jwt/SKILL.md",
+      "source": "G1Joshi/Agent-Skills",
+      "sourceType": "github"
+    },
+    "nestjs-auth": {
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "computedHash": "868f0cd3611dd8d6073e3b3e59fab1ad2c11cecab50c7eb864ea4c0ab383ce1f",
+      "skillPath": "plugins/nestjs/skills/nestjs-auth/SKILL.md",
+      "source": "nestjs/agent-skills",
+      "sourceType": "github"
+    },
+    "nestjs-expert": {
+      "commit": "e03fbee5ab93d4172dedad0019211b9ca9af5ed2",
+      "computedHash": "ebb993af60c74474867fd25f68909232b37ef1fe5770e22063dab5a3620cc098",
+      "skillPath": "plugin/skills/nestjs-expert/SKILL.md",
+      "source": "Jeffallan/claude-skills",
+      "sourceType": "github"
+    },
     "nestjs-production": {
       "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
       "computedHash": "8c764e23242b00967a19083760323dc87dd8bd25b771ba6bf58a1dca11cd9a66",
@@ -14,11 +56,32 @@
       "source": "nestjs/agent-skills",
       "sourceType": "github"
     },
+    "nestjs-security": {
+      "commit": "0672731e5e47c11e43231bf659682eef60d2308f",
+      "computedHash": "6f13c25330a9b55101b455e845c8e60aa9349b0ba8b454c55c28dd7d4ebd2cf8",
+      "skillPath": "skills/nestjs/nestjs-security/SKILL.md",
+      "source": "HoangNguyen0403/agent-skills-standard",
+      "sourceType": "github"
+    },
+    "oauth2-provider-design": {
+      "commit": "0c4e206b1b5967619f9dfe47ca1a6b5e3182d0f9",
+      "computedHash": "1008e4ae101b84849c859505bf45968d51ad2597c0eccbd7244fcdefe643c42c",
+      "skillPath": "skills/oauth2-provider-design/SKILL.md",
+      "source": "samber/developer-platform-skills",
+      "sourceType": "github"
+    },
     "openapi-swagger-nestjs": {
       "commit": "bd906f22af8d9d2fd20bfe7c46da5a71857c559e",
       "computedHash": "ad1b808a5c6bb51af88a5384c43f081e4cc2d7e1d7469b77722a06209cf978e2",
       "skillPath": "skills/openapi-swagger-nestjs/SKILL.md",
       "source": "davidcastagnetoa/skills",
+      "sourceType": "github"
+    },
+    "password-based-authentication-pattern": {
+      "commit": "cde088f5d7ca2d4ab780cec1b6cac2f4cedf2007",
+      "computedHash": "125b3072af082d3df6b566157b59e434b46ea5693dc76d18a0d13124bed50068",
+      "skillPath": "skills/password-based-authentication-pattern/SKILL.md",
+      "source": "igbuend/grimbard",
       "sourceType": "github"
     },
     "prisma-cli": {
@@ -42,11 +105,32 @@
       "source": "prisma/skills",
       "sourceType": "github"
     },
+    "secure-code-guardian": {
+      "commit": "e03fbee5ab93d4172dedad0019211b9ca9af5ed2",
+      "computedHash": "4213ef4ccfa7377fe09138b6cbf675d5b5ce097a699564690571826e7ffee9f9",
+      "skillPath": "plugin/skills/secure-code-guardian/SKILL.md",
+      "source": "Jeffallan/claude-skills",
+      "sourceType": "github"
+    },
     "stripe-best-practices": {
       "commit": "eef60419cb8b99eeef7e2cc3dce4d8bd05ae053c",
       "computedHash": "abf8e949bcbcc38081c03eb66b22e741c3cf1be6bae627546d711e6d32327a09",
       "skillPath": "skills/stripe-best-practices/SKILL.md",
       "source": "stripe/ai",
+      "sourceType": "github"
+    },
+    "token-lifecycle": {
+      "commit": "d7014af4efaeab0710fcb201a2022104717e086b",
+      "computedHash": "dc9f7ea3fec0ac396630f6ccdb0276ad056ab20f0480642a90415d22b6f37560",
+      "skillPath": "module/skills/token-lifecycle/SKILL.md",
+      "source": "RedHatProductSecurity/prodsec-skills",
+      "sourceType": "github"
+    },
+    "weak-password-hashing-anti-pattern": {
+      "commit": "cde088f5d7ca2d4ab780cec1b6cac2f4cedf2007",
+      "computedHash": "bb98a649722bdbcb97af04c51c2f3ddebb05dd502c1d7c6d4cf68b79f064ff94",
+      "skillPath": "skills/weak-password-hashing-anti-pattern/SKILL.md",
+      "source": "igbuend/grimbard",
       "sourceType": "github"
     }
   },

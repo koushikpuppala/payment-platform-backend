@@ -1,7 +1,13 @@
 import { Configuration } from './configuration.js'
 
+const SECRET = 'unit-test-access-secret-0123456789abcdef'
+
 describe('Configuration', () => {
 	const original = { ...process.env }
+
+	beforeEach(() => {
+		process.env.JWT_ACCESS_SECRET = SECRET
+	})
 
 	afterEach(() => {
 		process.env = { ...original }
@@ -23,6 +29,56 @@ describe('Configuration', () => {
 		delete process.env.DATABASE_URL
 
 		expect(() => new Configuration()).toThrow('DATABASE_URL')
+	})
+
+	it('fails fast when JWT_ACCESS_SECRET is missing', () => {
+		process.env.DATABASE_URL = 'postgresql://x'
+		delete process.env.JWT_ACCESS_SECRET
+
+		expect(() => new Configuration()).toThrow('JWT_ACCESS_SECRET')
+	})
+
+	// covers: spec 0005 AC-16 (defaults and the settings tests can shorten)
+	describe('sign in settings', () => {
+		beforeEach(() => {
+			process.env.DATABASE_URL = 'postgresql://x'
+			for (const key of [
+				'ACCESS_TOKEN_TTL_SECONDS',
+				'SESSION_IDLE_DAYS',
+				'SESSION_MAX_DAYS',
+				'REFRESH_REUSE_GRACE_SECONDS',
+			])
+				delete process.env[key]
+		})
+
+		it('defaults to 15 minutes, 7 idle days, a 30 day cap and a 10 second grace window', () => {
+			expect(new Configuration()).toMatchObject({
+				jwtAccessSecret: SECRET,
+				accessTokenTtlSeconds: 900,
+				sessionIdleDays: 7,
+				sessionMaxDays: 30,
+				refreshReuseGraceSeconds: 10,
+			})
+		})
+
+		it('reads overrides', () => {
+			process.env.ACCESS_TOKEN_TTL_SECONDS = '60'
+			process.env.REFRESH_REUSE_GRACE_SECONDS = '2'
+
+			expect(new Configuration()).toMatchObject({
+				accessTokenTtlSeconds: 60,
+				refreshReuseGraceSeconds: 2,
+			})
+		})
+
+		it.each(['0', '-5', 'soon', '1.5'])(
+			'refuses %j instead of signing tokens that never expire',
+			value => {
+				process.env.ACCESS_TOKEN_TTL_SECONDS = value
+
+				expect(() => new Configuration()).toThrow(/ACCESS_TOKEN_TTL_SECONDS/)
+			},
+		)
 	})
 
 	it('falls back to a default log level for unknown values', () => {
@@ -99,6 +155,23 @@ describe('Configuration', () => {
 			process.env.API_KEY = ''
 
 			expect(() => new Configuration()).toThrow(/API_KEY is empty/)
+		})
+
+		it('refuses a JWT secret under 32 bytes, and accepts exactly 32', () => {
+			process.env.JWT_ACCESS_SECRET = 'x'.repeat(31)
+
+			expect(() => new Configuration()).toThrow(/JWT_ACCESS_SECRET is shorter than 32 bytes/)
+
+			process.env.JWT_ACCESS_SECRET = 'x'.repeat(32)
+
+			expect(() => new Configuration()).not.toThrow()
+		})
+
+		it('counts bytes, not characters, for the secret', () => {
+			// 16 two byte characters are 32 bytes.
+			process.env.JWT_ACCESS_SECRET = 'é'.repeat(16)
+
+			expect(() => new Configuration()).not.toThrow()
 		})
 
 		it('refuses a wildcard origin', () => {

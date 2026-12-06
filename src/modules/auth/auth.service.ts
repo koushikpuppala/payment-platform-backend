@@ -1,0 +1,156 @@
+import { Injectable } from '@nestjs/common'
+import { Clock } from '../../common/clock/clock.js'
+import { AppException } from '../../common/errors/appException.js'
+import { LoggerService } from '../../common/logger/logger.service.js'
+import { DatabaseService } from '../../database/database.service.js'
+import { isUniqueViolation } from '../../database/databaseErrors.js'
+import { UserStatus } from '../../generated/prisma/client.js'
+import type { AuthContext, AuthResult, AuthUser, RefreshResult } from '../../types/auth.js'
+import type { RequestInfo } from '../../types/request.js'
+import { toAuthUser } from './auth.mapper.js'
+import type { LoginDto } from './dto/login.dto.js'
+import type { RegisterDto } from './dto/register.dto.js'
+import { normaliseEmail } from '../../common/utils/normaliseEmail.js'
+import { PasswordService } from './password.service.js'
+import { SessionService } from './session.service.js'
+
+const CONTEXT = 'AuthService'
+
+/**
+ * Register, sign in and `me` (spec 0005 AC-1 to AC-4, AC-11). Outcomes are logged with a code and the user id,
+ * never with an email, password, token or hash (AC-15).
+ *
+ * Row 13 (audit trail) adds an audit write inside the register and sign in transactions. The places are marked
+ * `// Row 13:` below, so it plugs in without reshaping the flows.
+ */
+@Injectable()
+export class AuthService {
+	constructor(
+		private readonly db: DatabaseService,
+		private readonly passwords: PasswordService,
+		private readonly sessions: SessionService,
+		private readonly clock: Clock,
+		private readonly logger: LoggerService,
+	) {}
+
+	/** Creates the user, the customer and the first session in one transaction. Only the `customer` role is possible. */
+	async register(dto: RegisterDto, info: RequestInfo): Promise<AuthResult> {
+		const email = normaliseEmail(dto.email)
+		const name = dto.name.trim()
+		// Hashing takes tens of milliseconds, so it runs before the transaction opens, not inside it.
+		const passwordHash = await this.passwords.hash(dto.password)
+		const now = this.clock.now()
+
+		try {
+			const { user, session } = await this.db.$transaction(async tx => {
+				const role = await tx.role.findUnique({ where: { name: 'customer' } })
+
+				// An empty database: the roles come from the reference data seed, not from a migration.
+				if (!role)
+					throw new Error('The customer role is missing. Run `pnpm db:seed` once on this database.')
+
+				const user = await tx.user.create({
+					data: {
+						email,
+						passwordHash,
+						roleId: role.id,
+						createdAt: now,
+						customer: { create: { name, createdAt: now } },
+					},
+					include: { role: true, customer: true },
+				})
+				const session = await this.sessions.create(tx, user.id, info, now)
+
+				// Row 13: write the audit rows for the new user and session here, inside this transaction.
+
+				return { user, session }
+			})
+
+			this.outcome('register_ok', user.id)
+
+			return {
+				user: toAuthUser(user),
+				tokens: await this.sessions.issueTokens(user.id, session, now),
+			}
+		} catch (error) {
+			// The unique index on `users.email` decides a race between two registrations, not a read first.
+			if (isUniqueViolation(error)) {
+				this.outcome('register_email_taken')
+
+				throw new AppException('EMAIL_TAKEN', 'An account with this email already exists.')
+			}
+
+			throw error
+		}
+	}
+
+	/**
+	 * Checks the credentials and starts a session. A wrong password and an unknown email give the same answer,
+	 * and an unknown email still pays for one Argon2id check, so the two take about the same time (AC-4).
+	 */
+	async login(dto: LoginDto, info: RequestInfo): Promise<AuthResult> {
+		const user = await this.db.user.findUnique({
+			where: { email: normaliseEmail(dto.email) },
+			include: { role: true, customer: true },
+		})
+		const valid = user
+			? await this.passwords.verify(user.passwordHash, dto.password)
+			: await this.passwords.verifyDummy(dto.password)
+
+		if (!user || !valid) {
+			this.outcome('login_invalid_credentials')
+
+			throw new AppException('INVALID_CREDENTIALS', 'The email or password is not right.')
+		}
+
+		// Only someone who knows the password learns the account is suspended.
+		if (user.status === UserStatus.SUSPENDED) {
+			this.outcome('login_suspended', user.id)
+
+			throw new AppException('ACCOUNT_SUSPENDED', 'This account is suspended.')
+		}
+
+		const now = this.clock.now()
+		const session = await this.db.$transaction(async tx => {
+			const created = await this.sessions.create(tx, user.id, info, now)
+
+			// Row 13: write the audit row for the sign in here, inside this transaction.
+
+			return created
+		})
+
+		this.outcome('login_ok', user.id)
+
+		return {
+			user: toAuthUser(user),
+			tokens: await this.sessions.issueTokens(user.id, session, now),
+		}
+	}
+
+	/** A new access token and a new refresh token for a refresh token that is still current (AC-8, AC-9). */
+	async refresh(refreshToken: string): Promise<RefreshResult> {
+		return { tokens: await this.sessions.refresh(refreshToken) }
+	}
+
+	/** Ends the session of this refresh token. Quiet for an unknown or ended token (AC-10). */
+	async logout(refreshToken: string): Promise<void> {
+		await this.sessions.logout(refreshToken)
+	}
+
+	/** The signed in user. `name` is the customer name, or null for staff and admin. */
+	async me(auth: AuthContext): Promise<AuthUser> {
+		const user = await this.db.user.findUnique({
+			where: { id: auth.userId },
+			include: { role: true, customer: true },
+		})
+
+		// The guard just proved this user exists, so this is a user removed between two reads.
+		if (!user) throw new AppException('UNAUTHORIZED', 'Sign in again.')
+
+		return toAuthUser(user)
+	}
+
+	private outcome(outcome: string, userId?: string) {
+		this.logger.info('Auth outcome', CONTEXT, { outcome, userId })
+	}
+}

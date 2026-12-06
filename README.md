@@ -146,7 +146,7 @@ await this.auditLog.recordChange(
 | Secrets out of logs   | `redact` hides passwords, tokens, cookies and API keys in logs, audit lines and Sentry events                                                                                                                | none                                                         |
 | Error reporting       | optional Sentry, with the same scrubbing. Off by default                                                                                                                                                     | `ENABLE_SENTRY`, `SENTRY_DSN`                                |
 
-Behind a proxy, set `TRUST_PROXY` (for example `1`), or every client appears to have the proxy's address and shares one rate limit.
+Rate limits count the client address that the Next server forwards (`x-forwarded-for`, believed only with the valid `API_KEY`). Leave `TRUST_PROXY` empty.
 
 The API key guard is a placeholder. For real users, replace it with authentication (sessions, JWT or OAuth) and keep the guard's job of recording the `actor`.
 
@@ -159,37 +159,39 @@ The API key guard is a placeholder. For real users, replace it with authenticati
 
 ## Scripts
 
-| Script                                      | Does                                                           |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm start:dev`                            | run in watch mode                                              |
-| `pnpm build` / `pnpm start:prod`            | compile to `dist/` and run it                                  |
-| `pnpm test`                                 | unit tests                                                     |
-| `pnpm test:e2e`                             | API tests (needs `docker compose up -d --wait` and migrations) |
-| `pnpm check` / `pnpm lint:fix`              | lint and format                                                |
-| `pnpm db:generate`                          | build the Prisma client (after install and schema changes)     |
-| `pnpm db:migrate:dev` / `db:migrate:deploy` | create and apply migrations / apply them in production         |
-| `pnpm db:seed` / `db:studio`                | example data / browse the database                             |
+| Script                                      | Does                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm start:dev`                            | run in watch mode                                                              |
+| `pnpm build` / `pnpm start:prod`            | compile to `dist/` and run it                                                  |
+| `pnpm test`                                 | unit tests                                                                     |
+| `pnpm test:e2e`                             | API tests (needs `docker compose up -d --wait` and migrations)                 |
+| `pnpm check` / `pnpm lint:fix`              | lint and format                                                                |
+| `pnpm db:generate`                          | build the Prisma client (after install and schema changes)                     |
+| `pnpm db:migrate:dev` / `db:migrate:deploy` | create and apply migrations / apply them in production                         |
+| `pnpm db:seed` / `db:studio`                | the three roles and gateway rows (run once per database) / browse the database |
 
 ## Settings
 
 Everything comes from environment variables, listed with comments in `.env.example`. The ones you will touch first:
 
-| Variable                                                     | Meaning                                                          |
-| ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `API_KEY`                                                    | needed for every route except health. **Required in production** |
-| `ORIGIN`                                                     | websites allowed to call the API. Not `*` in production          |
-| `LOG_TO_FILE`, `LOG_DIR`, `LOG_LEVEL`                        | log files on or off, where they go, how much is logged           |
-| `AUDIT_LOG_ENABLED`                                          | audit log on or off                                              |
-| `THROTTLE_ENABLED`, `THROTTLE_LIMIT`, `THROTTLE_WRITE_LIMIT` | rate limiting                                                    |
-| `BODY_LIMIT`                                                 | largest JSON body (default `100kb`)                              |
-| `ENABLE_SENTRY`, `SENTRY_DSN`                                | error reporting                                                  |
+| Variable                                                                                           | Meaning                                                                                                               |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `API_KEY`                                                                                          | needed for every route except health. **Required in production**                                                      |
+| `JWT_ACCESS_SECRET`                                                                                | signs the 15 minute access token. **Required everywhere**, 32 bytes or more in production (`openssl rand -base64 48`) |
+| `ACCESS_TOKEN_TTL_SECONDS`, `SESSION_IDLE_DAYS`, `SESSION_MAX_DAYS`, `REFRESH_REUSE_GRACE_SECONDS` | sign in timing (defaults 900, 7, 30, 10)                                                                              |
+| `ORIGIN`                                                                                           | websites allowed to call the API. Not `*` in production                                                               |
+| `LOG_TO_FILE`, `LOG_DIR`, `LOG_LEVEL`                                                              | log files on or off, where they go, how much is logged                                                                |
+| `AUDIT_LOG_ENABLED`                                                                                | audit log on or off                                                                                                   |
+| `THROTTLE_ENABLED`, `THROTTLE_LIMIT`, `THROTTLE_WRITE_LIMIT`                                       | rate limiting                                                                                                         |
+| `BODY_LIMIT`                                                                                       | largest JSON body (default `100kb`)                                                                                   |
+| `ENABLE_SENTRY`, `SENTRY_DSN`                                                                      | error reporting                                                                                                       |
 
 ## Docker
 
 ```bash
 docker build -t nestjs-template .
 docker run -p 8080:8080 \
-  -e API_KEY=change-me -e ORIGIN=https://app.example.com \
+  -e API_KEY=change-me -e JWT_ACCESS_SECRET=$(openssl rand -base64 48) -e ORIGIN=https://app.example.com \
   -e DATABASE_URL=postgresql://… -e REDIS_URL=redis://… nestjs-template
 ```
 

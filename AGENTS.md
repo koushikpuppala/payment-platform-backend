@@ -14,7 +14,7 @@ The NestJS API of the payment handling platform: one modular monolith that owns 
 - **Planned by spec 0001**: BullMQ for queues, `nodemailer` with Mailpit (AWS SES in a demo), Argon2id passwords, and the `stripe`, `razorpay` and `cashfree-pg` SDKs only inside the gateway adapters. Money is `bigint` minor units plus a currency
 - **Validation**: `class-validator` through a global `ValidationPipe`
 - **Logging**: Winston, always on (console, plus daily rotating files unless `LOG_TO_FILE=false`). Audit log in `audit_logs` and an audit file, `AUDIT_LOG_ENABLED` turns it on or off. Sentry is optional (`ENABLE_SENTRY`)
-- **Security**: Helmet, rate limiting (`@nestjs/throttler`), body size limit, strict CORS, API key guard (the Next to backend service credential, user sign in is added beside it), production safety checks
+- **Security**: Helmet, rate limiting (`@nestjs/throttler`), body size limit, strict CORS, API key guard (the Next to backend service credential), email and password sign in (access token guard, rotating refresh tokens, Argon2id, spec 0005), production safety checks
 - **Tooling**: Biome, Vitest and Supertest, Docker Compose for local services
 - **Package manager**: pnpm 12, `savePrefix: '~'` in `pnpm-workspace.yaml`, `packageManager` pinned in `package.json`
 
@@ -102,7 +102,9 @@ The OpenAPI document is the contract with the frontend. `openapi.json` at the ro
 - `pnpm-workspace.yaml` holds an `overrides` floor for a vulnerable transitive package (`effect`, pulled in by Prisma). Add an entry when `pnpm audit` flags a transitive package, and drop it once the parent depends on the fixed version.
 - With `NODE_ENV=production` (the Docker image) the app refuses to start unless `API_KEY` is set and `ORIGIN` is not `*`. Never relax `assertSafeForProduction` to make a deploy pass: set the values.
 - `LOG_TO_FILE=true` needs a writable `LOG_DIR` (the Dockerfile makes `/app/logs`). In a read only container set `LOG_TO_FILE=false`: logs and audit lines then go to the console only.
-- Rate limits are per client IP, so set `TRUST_PROXY` correctly behind a proxy, or every client shares the proxy's address.
+- Rate limits count the client address the Next server forwards in `x-forwarded-for`, and believe it only when the request carries the valid service key (`createTrustedContextMiddleware`). Leave `TRUST_PROXY` unset: Express would believe the header from any caller. A deployment with no proxy in front of Next shares one address across all customers, so the sign in limits are shared too. Every per address limit counts `rateLimitKey(ip)` (`src/common/utils/rateLimitKey.ts`): an IPv4 address as it is, an IPv4 mapped IPv6 address as its IPv4, any other IPv6 address as its /64 network, because one household owns a whole /64 and could otherwise rotate through addresses to dodge a limit.
+- `pnpm db:seed` must run once on every new database (local, staging, production): register needs the `customer` role, which is reference data and not a migration. The test helper `resetDatabase` seeds it for the API tests.
+- Every route needs a signed in user unless it is marked `@Public()` (no key, no user) or `@AllowAnonymous()` (key, no user). API tests send a bearer: use `createSession` and `withBearer` from `test/helpers/signIn.ts` (they build the session through the services, so a test never meets the sign in rate limit), and `TestClock` to move time.
 - `ioredis` is ESM only: `import { Redis } from 'ioredis'`, not a default import.
 - `pnpm test:e2e` runs on a separate `app_test` database (`test/testDatabase.ts`) and empties its tables, so it never touches the development data.
 - `.github/workflows/release.yml` only runs in `koushikpuppala/nestjs-template`, so no release is cut from this repo. Keep the Conventional Commit format anyway, and do not edit `CHANGELOG.md` or the version by hand.
@@ -116,6 +118,7 @@ The OpenAPI document is the contract with the frontend. `openapi.json` at the ro
 - [amazon-ses](.claude/skills/amazon-ses/): `aws/agent-toolkit-for-aws`, SES sending setup (load for the email module)
 - [nestjs-production](.claude/skills/nestjs-production/): `nestjs/agent-skills`, production setup: config, logs, health, throttling, OpenAPI, shutdown
 - [openapi-swagger-nestjs](.claude/skills/openapi-swagger-nestjs/): `davidcastagnetoa/skills`, `@nestjs/swagger` decorators and the OpenAPI contract
+- Sign in skills installed for spec 0005 and not yet listed one by one: run `/sync`. They were not read when the spec was written, and where one disagrees with spec 0005 the spec wins (`nestjs-auth` and `email-and-password-best-practices` teach libraries this project did not choose)
 
 ## Specs
 
@@ -124,6 +127,7 @@ Stored in `docs/specs/NNNN-title/index.md`, with the reasoning in `rationale.md`
 ## Context files
 
 - [src/common/AGENTS.md](src/common/AGENTS.md) (shared request plumbing and the request flow: context, decorators, filters, guards, interceptors, logger, middlewares, service, storage, utils)
+- [src/modules/auth/AGENTS.md](src/modules/auth/AGENTS.md) (sign in: register, login, refresh, logout, the guard, token and session rules, the rate limits)
 - [prisma/AGENTS.md](prisma/AGENTS.md) (schema files, model conventions, migrations, seed and the generated client)
 
 ## NestJS
