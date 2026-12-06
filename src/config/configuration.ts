@@ -54,6 +54,18 @@ export class Configuration {
 	readonly cashfreeEnv: 'sandbox' | 'production' =
 		this.get('CASHFREE_ENV', 'sandbox') === 'production' ? 'production' : 'sandbox'
 
+	// Background work (spec 0008 part C). The worker polls the outbox table. Off by default under test, where a
+	// test drives it with `runOnce()`.
+	readonly outboxWorkerEnabled = this.boolean(
+		'OUTBOX_WORKER_ENABLED',
+		process.env.NODE_ENV !== 'test',
+	)
+	readonly outboxPollSeconds = this.positiveInteger('OUTBOX_POLL_SECONDS', 5)
+	readonly outboxBatch = this.positiveInteger('OUTBOX_BATCH', 10)
+	readonly outboxMaxAttempts = this.positiveInteger('OUTBOX_MAX_ATTEMPTS', 8)
+	readonly reconcileIntervalMinutes = this.positiveInteger('RECONCILE_INTERVAL_MINUTES', 5)
+	readonly reconcileStaleMinutes = this.positiveInteger('RECONCILE_STALE_MINUTES', 35)
+
 	// Mail (spec 0007 child 0002). Mailpit takes SMTP on 1025 locally. The links in a mail are built from APP_BASE_URL.
 	readonly smtpHost = this.get('SMTP_HOST', 'localhost')
 	readonly smtpPort = this.positiveInteger('SMTP_PORT', 1025)

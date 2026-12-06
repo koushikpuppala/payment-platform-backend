@@ -279,9 +279,9 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Move retryable work (webhook processing, reconciliation, provider calls) onto a queue with an outbox so no event is lost between a database commit and a job. Backend.
 **Done when:** webhook processing runs in the background, a failed job retries safely without double allocation, and a restart does not lose events.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop background processing and outbox`
-  - [ ] Outbox service and worker with retries and dead rows (C-AC-1 to C-AC-3)
-  - [ ] Mail through the outbox and the requeue route (C-AC-3, C-AC-5)
+- [x] Build it: `/develop background processing and outbox`
+  - [x] Outbox service and worker with retries and dead rows (C-AC-1 to C-AC-3)
+  - [x] Requeue route and the dead job list (C-AC-5); mail stays direct, see the spec
 - [ ] Verify it: `/check verify background processing and outbox`
 - [ ] Test it: `/test background processing and outbox`
 - [ ] Review it (fresh model): `/check review background processing and outbox`
