@@ -48,13 +48,14 @@ pnpm openapi:generate   # after any route or DTO change, then commit openapi.jso
 
 ## Read next
 
-| Document                                                                           | Covers                                                                  |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [docs/guides/architecture.md](docs/guides/architecture.md)                         | system, payment sequence and data model diagrams, transaction decisions |
-| [docs/guides/auth-and-rbac.md](docs/guides/auth-and-rbac.md)                       | sign in, roles, permission keys, row scope                              |
-| [docs/guides/gateways.md](docs/guides/gateways.md)                                 | adapters, routing, webhooks, reconciliation, refunds, outbox            |
-| [docs/guides/routes-and-roles.md](docs/guides/routes-and-roles.md)                 | every route and page with its role                                      |
-| [docs/testing/payment-scenario-matrix.md](docs/testing/payment-scenario-matrix.md) | each payment scenario and its test                                      |
-| [docs/guides/assignment-report.md](docs/guides/assignment-report.md)               | assumptions, edge cases, risks, trade offs, limitations, AI usage       |
-| [docs/scope/scope.md](docs/scope/scope.md) and [docs/specs](docs/specs)            | the plan and the decisions behind each feature                          |
-| [AGENTS.md](AGENTS.md)                                                             | rules for working in this repository                                    |
+| Document                                                                           | Covers                                                                                           |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [docs/guides/architecture.md](docs/guides/architecture.md)                         | system, payment sequence and data model diagrams, transaction decisions                          |
+| [docs/guides/auth-and-rbac.md](docs/guides/auth-and-rbac.md)                       | sign in, roles, permission keys, row scope                                                       |
+| [docs/guides/gateways.md](docs/guides/gateways.md)                                 | adapters, routing, webhooks, reconciliation, refunds, outbox                                     |
+| [docs/guides/routes-and-roles.md](docs/guides/routes-and-roles.md)                 | every route and page with its role                                                               |
+| [docs/testing/payment-scenario-matrix.md](docs/testing/payment-scenario-matrix.md) | each payment scenario and its test                                                               |
+| [docs/submission/README.md](docs/submission/README.md)                             | the assignment submission: full design, diagrams, schema, API, deployment and CI, open questions |
+| [docs/guides/assignment-report.md](docs/guides/assignment-report.md)               | assumptions, edge cases, risks, trade offs, limitations, AI usage                                |
+| [docs/scope/scope.md](docs/scope/scope.md) and [docs/specs](docs/specs)            | the plan and the decisions behind each feature                                                   |
+| [AGENTS.md](AGENTS.md)                                                             | rules for working in this repository                                                             |

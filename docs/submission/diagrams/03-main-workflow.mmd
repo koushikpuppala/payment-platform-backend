@@ -1,0 +1,23 @@
+sequenceDiagram
+  autonumber
+  actor Staff as Office user
+  actor Cust as Customer
+  actor Eng as Field engineer
+  participant API as API
+  participant DB as PostgreSQL
+  participant GW as Payment provider
+
+  Staff->>API: POST /customers and /customers/{id}/addresses
+  API->>DB: insert customer and address in the staff member's branch, audit row
+  Staff->>API: POST /customers/{id}/services (address, plan_version, Idempotency-Key)
+  API->>DB: one transaction: service pending_installation, copy plan terms, create job, create first invoice, audit
+  API-->>Staff: 201 service, job and invoice ids
+  Staff->>API: POST /installation-jobs/{id}/assign (engineer, version)
+  Cust->>GW: pays the first invoice on the hosted page
+  GW->>API: signed webhook (may repeat or arrive late)
+  API->>DB: one transaction: dedupe event, mark paid, allocate, set payment_verified_at, try activation
+  Eng->>API: POST /installation-jobs/{id}/submissions (client_submission_id, base_version, materials, evidence)
+  API->>DB: one transaction: lock job, store submission, accept or flag a conflict, set installation_verified_at, try activation
+  API->>DB: activate only if installation and payment are verified, or an approved override exists
+  DB-->>API: service active (database check agrees)
+  API-->>Staff: GET /services/{id} shows status active and why

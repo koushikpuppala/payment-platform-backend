@@ -1,0 +1,63 @@
+erDiagram
+  BRANCH ||--o{ USER_BRANCH : staffed_by
+  USER ||--o{ USER_BRANCH : works_in
+  ROLE ||--o{ USER : grants
+  ROLE ||--o{ ROLE_PERMISSION : holds
+  PERMISSION ||--o{ ROLE_PERMISSION : in
+  BRANCH ||--o{ CUSTOMER : owns
+  CUSTOMER ||--o{ SERVICE_ADDRESS : has
+  CUSTOMER ||--o{ SERVICE : buys
+  SERVICE_ADDRESS ||--o{ SERVICE : hosts
+  PLAN ||--o{ PLAN_VERSION : versioned_as
+  PLAN_VERSION ||--o{ SERVICE : bought_on
+  SERVICE ||--|| SERVICE_TERMS : keeps
+  SERVICE ||--o{ SERVICE_TERMS_CHANGE : changed_by
+  SERVICE ||--o{ INSTALLATION_JOB : needs
+  USER ||--o{ INSTALLATION_JOB : assigned_to
+  INSTALLATION_JOB ||--o{ JOB_SUBMISSION : receives
+  JOB_SUBMISSION ||--o{ JOB_MATERIAL : records
+  JOB_SUBMISSION ||--o{ JOB_EVIDENCE : attaches
+  SERVICE ||--o{ INVOICE : billed_by
+  INVOICE ||--o{ PAYMENT : paid_by
+  PAYMENT ||--o{ PAYMENT_EVENT : hears
+  PAYMENT ||--o{ ALLOCATION : allocates
+  INVOICE ||--o{ ALLOCATION : receives
+  SERVICE ||--o{ ACTIVATION_OVERRIDE : may_have
+  CUSTOMER ||--o{ SUPPORT_TICKET : raises
+  SERVICE ||--o{ SUPPORT_TICKET : about
+  USER ||--o{ AUDIT_LOG : acts
+  USER ||--o{ IDEMPOTENCY_KEY : owns
+
+  SERVICE {
+    uuid id PK
+    uuid customer_id FK
+    uuid address_id FK
+    uuid plan_version_id FK
+    text status
+    timestamptz installation_verified_at
+    timestamptz payment_verified_at
+    uuid override_id FK
+    timestamptz activated_at
+    int version
+  }
+  INSTALLATION_JOB {
+    uuid id PK
+    uuid service_id FK
+    uuid branch_id FK
+    uuid engineer_id FK
+    text status
+    int version
+  }
+  JOB_SUBMISSION {
+    uuid id PK
+    uuid job_id FK
+    uuid client_submission_id UK
+    int base_version
+    text outcome
+  }
+  PAYMENT_EVENT {
+    uuid id PK
+    text gateway
+    text provider_event_id UK
+    text outcome
+  }
