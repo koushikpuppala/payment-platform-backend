@@ -68,3 +68,24 @@ _Steps derived from the spec 0006 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 covered by the no signature and spaced body tests · AC-2 resend step · AC-3 rollback test · AC-4 paid steps · AC-5 over allocation test · AC-6 decline and expiry steps · AC-7 late and out of order tests · AC-8 unmatched and mismatch steps · AC-9 the outcome query and audit rows · AC-10 status page steps · AC-11 the real HMAC signing in the API tests
+
+## Child 0004 · roles, permissions and ownership checks (row 10)
+
+### UI / manual
+- [ ] Signed in as a customer, open `/admin` and `/staff/payments` → both redirect to `/invoices`, with no 403 page → AC-7
+- [ ] Signed in as admin, open `/invoices` → redirects to `/admin`; as staff → redirects to `/staff/payments` → AC-7
+- [ ] Each shell shows only its own links (customer: Invoices, Payments; staff: Payments; admin: Overview, Payments, Gateways) → AC-7
+- [ ] While signed in as Asha, open Ben's invoice and payment ids → the same not found page → AC-5
+
+### Commands
+- [ ] `pnpm db:seed` twice → `select count(*) from permissions` is 9 and `role_permissions` does not grow the second time → AC-1
+- [ ] `GET /api/v1/gateways` as admin → 200 with three configs; as staff and customer → 403; with no token → 401 → AC-6
+- [ ] `GET /api/v1/audit-logs` as staff → 403, as admin → 200 → AC-2
+- [ ] `POST /api/v1/payments` as admin → 403 (only a customer pays) → AC-2
+- [ ] `delete from role_permissions` for customer `invoices.read`, then `GET /api/v1/invoices` with the same token → 403 at once; seed again → 200 → AC-2, AC-8
+- [ ] Give a staff user one `user_branches` row, then `GET /api/v1/invoices` → only that branch's invoices; a staff user with none → empty list and 404 on detail → AC-4, AC-5
+- [ ] `pnpm test:e2e` (the route scan finds every route with exactly one protection and no `RequireRole` under `src/modules`) → green → AC-3
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-8
+
+### Acceptance-criteria coverage
+- AC-1 seed steps · AC-2 audit, payment and live grant steps · AC-3 the route scan · AC-4 branch steps · AC-5 not found and branch steps · AC-6 gateways step · AC-7 redirect and link steps · AC-8 live grant step and the matrix test

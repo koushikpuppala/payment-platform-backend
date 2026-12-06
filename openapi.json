@@ -387,6 +387,90 @@
 				],
 				"type": "object"
 			},
+			"Gateway": {
+				"enum": [
+					"STRIPE",
+					"RAZORPAY",
+					"CASHFREE"
+				],
+				"type": "string"
+			},
+			"GatewayConfig": {
+				"properties": {
+					"enabled": {
+						"example": true,
+						"type": "boolean"
+					},
+					"gateway": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Gateway"
+							}
+						]
+					},
+					"weight": {
+						"description": "The share of traffic among enabled gateways. Changing it arrives in row 17.",
+						"example": 100,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"gateway",
+					"enabled",
+					"weight"
+				],
+				"type": "object"
+			},
+			"GatewayConfigPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/GatewayConfig"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
 			"HealthStatus": {
 				"properties": {
 					"status": {
@@ -1988,9 +2072,136 @@
 				]
 			}
 		},
+		"/api/v1/gateways": {
+			"get": {
+				"description": "Each gateway with its switch and weight. Secrets never leave the server.",
+				"operationId": "Gateway_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "gateway",
+							"enum": [
+								"gateway",
+								"weight",
+								"-gateway",
+								"-weight"
+							],
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/GatewayConfigPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "List the gateway configs",
+				"tags": [
+					"Gateways"
+				],
+				"x-paginated": true
+			}
+		},
 		"/api/v1/invoices": {
 			"get": {
-				"description": "Only the caller's own invoices, newest issued first unless `sort` says otherwise.",
+				"description": "Only the invoices the caller may see (a customer's own, a staff user's branches, all for an admin), newest issued first unless `sort` says otherwise.",
 				"operationId": "Invoice_list",
 				"parameters": [
 					{
@@ -2127,7 +2338,7 @@
 		},
 		"/api/v1/invoices/{id}": {
 			"get": {
-				"description": "With its items and money fields. Another customer's invoice answers 404, the same as a missing one.",
+				"description": "With its items and money fields. An invoice outside the caller's scope answers 404, the same as a missing one.",
 				"operationId": "Invoice_get",
 				"parameters": [
 					{
@@ -2363,7 +2574,7 @@
 		},
 		"/api/v1/payments/{id}": {
 			"get": {
-				"description": "The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. Another customer's payment answers 404, the same as a missing one.",
+				"description": "The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. A payment outside the caller's scope answers 404, the same as a missing one.",
 				"operationId": "Payment_get",
 				"parameters": [
 					{

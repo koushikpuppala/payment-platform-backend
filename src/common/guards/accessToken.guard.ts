@@ -51,7 +51,17 @@ export class AccessTokenGuard implements CanActivate {
 				userId: true,
 				revokedAt: true,
 				expiresAt: true,
-				user: { select: { status: true, role: { select: { name: true } } } },
+				user: {
+					select: {
+						status: true,
+						role: {
+							select: {
+								name: true,
+								rolePermissions: { select: { permission: { select: { key: true } } } },
+							},
+						},
+					},
+				},
 			},
 		})
 
@@ -74,7 +84,14 @@ export class AccessTokenGuard implements CanActivate {
 		if (required && !required.includes(role))
 			throw new AppException('FORBIDDEN', 'You are not allowed to do this.')
 
-		request.auth = { userId: claims.sub, role, sessionId: claims.sid }
+		// The role's permission keys are read in the same query as the user, so a changed grant applies on the next
+		// request and the token never carries them (spec 0006 child 0004, AC-2).
+		request.auth = {
+			userId: claims.sub,
+			role,
+			sessionId: claims.sid,
+			permissions: session.user.role.rolePermissions.map(grant => grant.permission.key),
+		}
 
 		// The audit log records this as the actor of any change made during the request.
 		const store = requestContextStorage.getStore()

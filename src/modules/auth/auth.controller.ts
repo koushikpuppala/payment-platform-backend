@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common'
 import { SkipThrottle } from '@nestjs/throttler'
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { AuthThrottle } from '../../common/decorators/authThrottle.decorator.js'
+import { AnySignedInUser } from '../../common/decorators/anySignedInUser.decorator.js'
 import { AllowAnonymous } from '../../common/decorators/allowAnonymous.decorator.js'
 import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { Message } from '../../common/decorators/message.decorator.js'
@@ -104,6 +105,7 @@ export class AuthController {
 	}
 
 	@Get('me')
+	@AnySignedInUser()
 	@Message('Current user fetched successfully.')
 	@ApiOperation({ summary: 'The signed in user' })
 	@ApiEnvelope(AuthUserDto)

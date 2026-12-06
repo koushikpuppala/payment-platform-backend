@@ -4,7 +4,7 @@ import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { IdempotencyKey } from '../../common/decorators/idempotencyKey.decorator.js'
 import { IdempotentRoute } from '../../common/decorators/idempotentRoute.decorator.js'
 import { Message } from '../../common/decorators/message.decorator.js'
-import { RequireRole } from '../../common/decorators/requireRole.decorator.js'
+import { RequirePermission } from '../../common/decorators/requirePermission.decorator.js'
 import { ApiEnvelope } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
 import type { AuthContext } from '../../types/auth.js'
@@ -12,16 +12,16 @@ import { CreatePaymentDto, PaymentDto, PaymentStatusDto } from './dto/createPaym
 import { PaymentService } from './payment.service.js'
 
 /**
- * Starts a payment for one of the caller's own invoices. The role check is a stand in: row 10 replaces
- * `@RequireRole('customer')` with the `payments.create` permission.
+ * Starts a payment for one of the caller's own invoices (`payments.create`, customers only) and reads a payment
+ * (`payments.read`, scoped by `AccessScopeService`).
  */
 @Controller('payments')
 @ApiTags('Payments')
-@RequireRole('customer')
 export class PaymentController {
 	constructor(private readonly payments: PaymentService) {}
 
 	@Post()
+	@RequirePermission('payments.create')
 	@IdempotentRoute()
 	@Message('Payment started successfully.')
 	@ApiOperation({
@@ -42,11 +42,12 @@ export class PaymentController {
 	}
 
 	@Get(':id')
+	@RequirePermission('payments.read')
 	@Message('Payment fetched successfully.')
 	@ApiOperation({
 		summary: 'Get one of my payments',
 		description:
-			"The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. Another customer's payment answers 404, the same as a missing one.",
+			"The payment status, its invoice and its newest attempt. Only the backend decides the status, from verified provider events. A payment outside the caller's scope answers 404, the same as a missing one.",
 	})
 	@ApiEnvelope(PaymentStatusDto)
 	@ApiStandardErrors()

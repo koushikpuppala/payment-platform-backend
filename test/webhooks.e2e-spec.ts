@@ -570,7 +570,7 @@ describe('Webhooks: verified Stripe event to invoice allocation (e2e)', () => {
 			})
 		})
 
-		it("answers 404 for another customer's payment and a missing one, and 403 for staff", async () => {
+		it("answers 404 for another customer's payment, a missing one and a staff user with no branch", async () => {
 			const started = await startPayment()
 
 			expect(
@@ -587,7 +587,7 @@ describe('Webhooks: verified Stripe event to invoice allocation (e2e)', () => {
 			expect(
 				(await withBearer(app, staff.accessToken).get(`/api/v1/payments/${started.paymentId}`))
 					.status,
-			).toBe(403)
+			).toBe(404)
 			expect((await withBearer(app, asha.accessToken).get('/api/v1/payments/nope')).status).toBe(
 				400,
 			)

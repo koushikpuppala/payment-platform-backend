@@ -33,7 +33,21 @@ export type AuthContext = {
 	userId: string
 	role: string
 	sessionId: string
+	/** The permission keys of the role, read from the database on this request (never from the token). */
+	permissions: string[]
 }
+
+/** One of the nine permission keys (spec 0006 child 0004). */
+export type PermissionKey =
+	| 'invoices.read'
+	| 'payments.create'
+	| 'payments.read'
+	| 'payments.reconcile'
+	| 'refunds.create'
+	| 'gateways.manage'
+	| 'users.manage'
+	| 'branches.manage'
+	| 'audit.read'
 
 /** What a sign in, register or refresh hands back. `refreshToken` is null only in the grace answer of AC-9. */
 export type SessionTokens = {
@@ -88,3 +102,8 @@ export type SessionForRefresh = {
 export type RefreshResult = {
 	tokens: SessionTokens
 }
+
+/** The rows a caller may see: their own customer, their branches, or everything (`{}`). `id in []` matches nothing. */
+export type ScopeFilter =
+	| { customerId?: string; branchId?: { in: string[] } }
+	| { id: { in: string[] } }
