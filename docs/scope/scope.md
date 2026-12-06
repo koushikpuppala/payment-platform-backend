@@ -41,7 +41,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 22 | Admin payment monitoring | Slice 5 | in-progress |
 | 23 | Payment scenario test matrix | Closing | done |
 | 24 | Docker and CI for both repos | Closing | done |
-| 25 | Documentation and assignment report | Closing | planned |
+| 25 | Documentation and assignment report | Closing | done |
 | 26 | Quality review and handover | Closing | planned |
 
 ## Foundations
@@ -354,10 +354,10 @@ Each repo runs on its own with Docker Compose (database, queue store, app), has 
 **Done when:** both repos start from a clean clone with the documented commands and CI is green.
 - [x] Build it: `/develop Docker and CI for both repos` (backend `docker compose --profile app up --build --wait`, frontend `docker compose up --build --wait`, CI validates both compose files)
 
-### 25. Documentation and assignment report
+### 25. Documentation and assignment report · done
 READMEs, the architecture, payment sequence and ER diagrams as editable Mermaid, auth and RBAC, adapters, routing, webhooks and reconciliation docs, route and role mapping, Stitch references, and the assignment report with assumptions, edge cases, transaction decisions, risks, monitoring, trade offs, limitations and the AI tool usage disclosure.
 **Done when:** every item in your deliverables list exists in the right repo and the setup steps work as written.
-- [ ] Document it: `/document documentation and assignment report`
+- [x] Document it: `/document documentation and assignment report` (see [docs/guides](../guides/))
 
 ### 26. Quality review and handover
 Review payment correctness, authorization, database constraints, gateway failure handling, logs, responsive UI, Docker and CI, then record known limitations and what is left.
