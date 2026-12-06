@@ -32,13 +32,13 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 13 | Audit trail for security and payment events | Slice 2 | in-progress |
 | 14 | Staff payment search and failure review | Slice 2 | in-progress |
 | 15 | Razorpay gateway | Slice 3 | in-progress |
-| 16 | Cashfree gateway | Slice 3 | planned |
-| 17 | Gateway configuration and weighted routing | Slice 3 | planned |
-| 18 | Background processing and outbox | Slice 4 | planned |
-| 19 | Retry and multiple attempts | Slice 4 | planned |
-| 20 | Reconciliation | Slice 4 | planned |
-| 21 | Refunds | Slice 4 | planned |
-| 22 | Admin payment monitoring | Slice 5 | planned |
+| 16 | Cashfree gateway | Slice 3 | in-progress |
+| 17 | Gateway configuration and weighted routing | Slice 3 | in-progress |
+| 18 | Background processing and outbox | Slice 4 | in-progress |
+| 19 | Retry and multiple attempts | Slice 4 | in-progress |
+| 20 | Reconciliation | Slice 4 | in-progress |
+| 21 | Refunds | Slice 4 | in-progress |
+| 22 | Admin payment monitoring | Slice 5 | in-progress |
 | 23 | Payment scenario test matrix | Closing | planned |
 | 24 | Docker and CI for both repos | Closing | planned |
 | 25 | Documentation and assignment report | Closing | planned |
@@ -249,44 +249,98 @@ Razorpay adapter behind the common interface: create, status, verify, refund, we
 - [ ] Test it: `/test Razorpay gateway`
 Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0004-razorpay-gateway](../specs/0007-account-audit-search-razorpay/0004-razorpay-gateway.md) · code in `src/modules/gateways/adapters/razorpay/`, `src/modules/webhooks/` (backend), `src/constants/payments.ts` (frontend)
 
-### 16. Cashfree gateway
+### 16. Cashfree gateway · in-progress
 Cashfree adapter behind the same interface, same coverage as Razorpay. Backend, with the Cashfree checkout in the frontend.
 **Done when:** an invoice can be paid in Cashfree test mode, its webhook is signature verified and deduplicated, and adapter tests use mocked responses.
-- [ ] Build it: `/develop Cashfree gateway`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [x] Build it: `/develop Cashfree gateway`
+  - [x] Cashfree adapter, signed webhook, config, tests (A-AC-1 to A-AC-3)
+  - [x] Frontend checkout allow list (A-AC-4)
+- [ ] Verify it: `/check verify Cashfree gateway`
+- [ ] Test it: `/test Cashfree gateway`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part A · code in `src/modules/gateways/adapters/cashfree/` (backend), `src/constants/payments.ts` (frontend)
 
-### 17. Gateway configuration and weighted routing · needs a decision · GA
+### 17. Gateway configuration and weighted routing · in-progress · GA
 Admin enables or disables gateways and sets weights; the backend picks the gateway from the customer's verified billing country. Outside India only Stripe is eligible. In India the weights apply among enabled gateways. Gateway health is recorded and shown, and an unhealthy gateway can be skipped for new attempts. Secrets never leave the server. Backend and frontend (admin screens).
 **Done when:** weights are validated and persisted with each attempt, a country sent only by the frontend is ignored, international payments always use Stripe, a disabled gateway never receives new attempts, and the spread follows the weights in a test.
-- [ ] Design it (spec): `/architect gateway configuration and weighted routing`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [ ] Build it: `/develop gateway configuration and weighted routing`
+  - [ ] Health recording and weighted `RoutingService` (B-AC-2 to B-AC-4)
+  - [ ] `PUT /gateways/:gateway` with health in the list (B-AC-1)
+- [ ] Verify it: `/check verify gateway configuration and weighted routing`
+- [ ] Test it: `/test gateway configuration and weighted routing`
+- [ ] Review it (fresh model): `/check review gateway configuration and weighted routing`
+- [ ] Document it: `/document gateway configuration and weighted routing`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part B · code in `src/modules/gateways/` (backend)
 
 ## Slice 4: Reliability and money movement
 
-### 18. Background processing and outbox · needs a decision · GA
+### 18. Background processing and outbox · in-progress · GA
 Move retryable work (webhook processing, reconciliation, provider calls) onto a queue with an outbox so no event is lost between a database commit and a job. Backend.
 **Done when:** webhook processing runs in the background, a failed job retries safely without double allocation, and a restart does not lose events.
-- [ ] Design it (spec): `/architect background processing and outbox`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [ ] Build it: `/develop background processing and outbox`
+  - [ ] Outbox service and worker with retries and dead rows (C-AC-1 to C-AC-3)
+  - [ ] Mail through the outbox and the requeue route (C-AC-3, C-AC-5)
+- [ ] Verify it: `/check verify background processing and outbox`
+- [ ] Test it: `/test background processing and outbox`
+- [ ] Review it (fresh model): `/check review background processing and outbox`
+- [ ] Document it: `/document background processing and outbox`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part C · code in `src/modules/outbox/` (backend)
 
-### 19. Retry and multiple attempts · needs a decision · GA
+### 19. Retry and multiple attempts · in-progress · GA
 Retry a failed payment with a new attempt, never silently switching a pending attempt's provider (reconcile the original first), and handle two attempts that both succeed: record both, allocate only up to the amount due, flag the excess for refund or review. Backend and frontend (retry button).
 **Done when:** a retry creates a new attempt on the same payment, a pending attempt is reconciled before a replacement, a double success never over allocates and flags the excess, and each is tested.
-- [ ] Design it (spec): `/architect retry and multiple attempts`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [ ] Build it: `/develop retry and multiple attempts`
+  - [ ] Reconcile a pending attempt before a retry (D-AC-1, D-AC-2)
+  - [ ] Double success, and the Try again button (D-AC-3, D-AC-4)
+- [ ] Verify it: `/check verify retry and multiple attempts`
+- [ ] Test it: `/test retry and multiple attempts`
+- [ ] Review it (fresh model): `/check review retry and multiple attempts`
+- [ ] Document it: `/document retry and multiple attempts`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part D · code in `src/modules/payments/` (backend and frontend)
 
-### 20. Reconciliation · needs a decision · GA
+### 20. Reconciliation · in-progress · GA
 Check uncertain attempts against the provider and settle them. An admin can run it on a payment and a scheduled job covers stale pending attempts. Backend and frontend (admin action).
 **Done when:** a payment stuck in an uncertain state is resolved from the provider's answer, the run is idempotent and audited, and `payments.reconcile` is required.
-- [ ] Design it (spec): `/architect reconciliation`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [ ] Build it: `/develop reconciliation`
+  - [ ] `fetchStatus` on the three adapters (E-AC-1)
+  - [ ] Reconcile service, route and scheduled producer (E-AC-2 to E-AC-4)
+- [ ] Verify it: `/check verify reconciliation`
+- [ ] Test it: `/test reconciliation`
+- [ ] Review it (fresh model): `/check review reconciliation`
+- [ ] Document it: `/document reconciliation`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part E · code in `src/modules/payments/` (backend)
 
-### 21. Refunds · needs a decision · GA
+### 21. Refunds · in-progress · GA
 Admin creates a full or partial refund through the provider adapter, refund status updates from webhooks, and excess collections can be refunded. API only, the refund screen is Deferred. Backend.
 **Done when:** a refund cannot exceed what was collected, its status follows the provider's events, allocation and invoice balance stay correct, and `refunds.create` is required and tested.
-- [ ] Design it (spec): `/architect refunds`
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
+- [ ] Build it: `/develop refunds`
+  - [ ] Create a refund with the cap and allocation split (F-AC-1, F-AC-2)
+  - [ ] Adapter refunds and the outbox handler (F-AC-3)
+  - [ ] Refund events, reversal, credit note and list route (F-AC-4, F-AC-5)
+- [ ] Verify it: `/check verify refunds`
+- [ ] Test it: `/test refunds`
+- [ ] Review it (fresh model): `/check review refunds`
+- [ ] Document it: `/document refunds`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part F · code in `src/modules/refunds/` (backend)
 
 ## Slice 5: Admin monitoring
 
-### 22. Admin payment monitoring
+### 22. Admin payment monitoring · in-progress
 Admin payment list, payment and attempt details, event history and gateway health, with a thin admin dashboard. Backend and frontend.
 **Done when:** an admin can filter all payments, open a payment with every attempt and event, see recent gateway failures, and run reconcile from the details page.
+- [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
 - [ ] Build it: `/develop admin payment monitoring`
+  - [ ] Admin overview route (G-AC-2)
+  - [ ] Admin payments list and detail with reconcile and refund (G-AC-1)
+  - [ ] Admin dashboard and gateways page (G-AC-2 to G-AC-4)
+- [ ] Verify it: `/check verify admin payment monitoring`
+- [ ] Test it: `/test admin payment monitoring`
+Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part G · code in `src/modules/admin/` (backend), `src/app/(admin)/` (frontend)
 
 ## Closing
 

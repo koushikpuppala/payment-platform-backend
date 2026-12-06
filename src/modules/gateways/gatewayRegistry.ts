@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common'
+import { Clock } from '../../common/clock/clock.js'
 import { Configuration } from '../../config/configuration.js'
 import { Gateway } from '../../generated/prisma/client.js'
 import type { GatewayAdapter } from '../../types/gateway.js'
+import { CashfreeAdapter } from './adapters/cashfree/cashfree.adapter.js'
 import { RazorpayAdapter } from './adapters/razorpay/razorpay.adapter.js'
 import { StripeAdapter } from './adapters/stripe/stripe.adapter.js'
 
@@ -13,7 +15,7 @@ import { StripeAdapter } from './adapters/stripe/stripe.adapter.js'
 export class GatewayRegistry {
 	private readonly adapters = new Map<Gateway, GatewayAdapter>()
 
-	constructor(config: Configuration) {
+	constructor(config: Configuration, clock: Clock) {
 		if (config.stripeSecretKey)
 			this.adapters.set(
 				Gateway.STRIPE,
@@ -31,6 +33,17 @@ export class GatewayRegistry {
 					config.razorpayKeyId,
 					config.razorpayKeySecret,
 					config.razorpayWebhookSecret,
+				),
+			)
+
+		if (config.cashfreeClientId && config.cashfreeClientSecret)
+			this.adapters.set(
+				Gateway.CASHFREE,
+				new CashfreeAdapter(
+					config.cashfreeClientId,
+					config.cashfreeClientSecret,
+					config.cashfreeEnv,
+					() => clock.now(),
 				),
 			)
 	}

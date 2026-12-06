@@ -48,6 +48,12 @@ export class Configuration {
 	readonly razorpayKeySecret = this.optional('RAZORPAY_KEY_SECRET')
 	readonly razorpayWebhookSecret = this.optional('RAZORPAY_WEBHOOK_SECRET')
 
+	// Cashfree (spec 0008 part A). No keys, no adapter.
+	readonly cashfreeClientId = this.optional('CASHFREE_CLIENT_ID')
+	readonly cashfreeClientSecret = this.optional('CASHFREE_CLIENT_SECRET')
+	readonly cashfreeEnv: 'sandbox' | 'production' =
+		this.get('CASHFREE_ENV', 'sandbox') === 'production' ? 'production' : 'sandbox'
+
 	// Mail (spec 0007 child 0002). Mailpit takes SMTP on 1025 locally. The links in a mail are built from APP_BASE_URL.
 	readonly smtpHost = this.get('SMTP_HOST', 'localhost')
 	readonly smtpPort = this.positiveInteger('SMTP_PORT', 1025)
