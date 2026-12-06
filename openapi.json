@@ -1421,6 +1421,246 @@
 				],
 				"type": "object"
 			},
+			"PaymentReview": {
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"attempts": {
+						"items": {
+							"$ref": "#/components/schemas/ReviewAttempt"
+						},
+						"type": "array"
+					},
+					"branchCode": {
+						"type": "string"
+					},
+					"collected": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"customerName": {
+						"type": "string"
+					},
+					"events": {
+						"items": {
+							"$ref": "#/components/schemas/ReviewEvent"
+						},
+						"type": "array"
+					},
+					"excess": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"invoice": {
+						"$ref": "#/components/schemas/ReviewInvoice"
+					},
+					"refunded": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Money"
+							}
+						],
+						"description": "The sum of succeeded refunds only."
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"status",
+					"amount",
+					"collected",
+					"excess",
+					"refunded",
+					"createdAt",
+					"invoice",
+					"customerName",
+					"branchCode",
+					"attempts",
+					"events"
+				],
+				"type": "object"
+			},
+			"PaymentReviewEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/PaymentReview"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"PaymentRow": {
+				"properties": {
+					"amount": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"attemptCount": {
+						"type": "integer"
+					},
+					"branchCode": {
+						"example": "MAIN",
+						"type": "string"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"customerName": {
+						"example": "Asha Rao",
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"invoiceId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"invoiceNumber": {
+						"example": "INV-2026-0001",
+						"type": "string"
+					},
+					"latestAttemptStatus": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/AttemptStatus"
+							}
+						],
+						"nullable": true
+					},
+					"latestFailureCode": {
+						"nullable": true,
+						"type": "string"
+					},
+					"latestGateway": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Gateway"
+							}
+						],
+						"nullable": true
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"status",
+					"amount",
+					"createdAt",
+					"invoiceId",
+					"invoiceNumber",
+					"customerName",
+					"branchCode",
+					"attemptCount",
+					"latestAttemptStatus",
+					"latestGateway",
+					"latestFailureCode"
+				],
+				"type": "object"
+			},
+			"PaymentRowPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/PaymentRow"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
 			"PaymentStatus": {
 				"enum": [
 					"PENDING",
@@ -1706,6 +1946,133 @@
 				"required": [
 					"token",
 					"password"
+				],
+				"type": "object"
+			},
+			"ReviewAttempt": {
+				"properties": {
+					"attemptNumber": {
+						"type": "integer"
+					},
+					"completedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"failureCode": {
+						"nullable": true,
+						"type": "string"
+					},
+					"failureMessage": {
+						"nullable": true,
+						"type": "string"
+					},
+					"gateway": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Gateway"
+							}
+						]
+					},
+					"providerReference": {
+						"nullable": true,
+						"type": "string"
+					},
+					"startedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/AttemptStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"attemptNumber",
+					"gateway",
+					"status",
+					"providerReference",
+					"failureCode",
+					"failureMessage",
+					"startedAt",
+					"completedAt"
+				],
+				"type": "object"
+			},
+			"ReviewEvent": {
+				"properties": {
+					"eventType": {
+						"example": "checkout.session.completed",
+						"type": "string"
+					},
+					"flagged": {
+						"description": "True when the event was recorded as failed, so staff look at it first.",
+						"type": "boolean"
+					},
+					"outcome": {
+						"example": "applied",
+						"nullable": true,
+						"type": "string"
+					},
+					"processedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"processingError": {
+						"example": "amount_mismatch",
+						"nullable": true,
+						"type": "string"
+					},
+					"receivedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"eventType",
+					"outcome",
+					"processingError",
+					"flagged",
+					"receivedAt",
+					"processedAt"
+				],
+				"type": "object"
+			},
+			"ReviewInvoice": {
+				"properties": {
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"number": {
+						"type": "string"
+					},
+					"outstanding": {
+						"$ref": "#/components/schemas/Money"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/InvoiceStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"number",
+					"status",
+					"outstanding"
 				],
 				"type": "object"
 			},
@@ -3768,6 +4135,199 @@
 			}
 		},
 		"/api/v1/payments": {
+			"get": {
+				"description": "Payments in the caller's scope (a customer's own, a staff user's branches, all for an admin). Filters narrow it and never widen it.",
+				"operationId": "Payment_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Start of the range, inclusive. ISO 8601 with Z or an offset.",
+						"in": "query",
+						"name": "from",
+						"required": false,
+						"schema": {
+							"format": "date-time",
+							"type": "string"
+						}
+					},
+					{
+						"description": "End of the range, exclusive. Must be later than `from`.",
+						"in": "query",
+						"name": "to",
+						"required": false,
+						"schema": {
+							"format": "date-time",
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "-createdAt",
+							"enum": [
+								"createdAt",
+								"status",
+								"-createdAt",
+								"-status"
+							],
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "status",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/PaymentStatus"
+						}
+					},
+					{
+						"description": "Invoice number, exact, any letter case.",
+						"in": "query",
+						"name": "invoiceNumber",
+						"required": false,
+						"schema": {
+							"maxLength": 50,
+							"type": "string"
+						}
+					},
+					{
+						"description": "Matches any attempt of the payment, exactly.",
+						"in": "query",
+						"name": "providerReference",
+						"required": false,
+						"schema": {
+							"maxLength": 200,
+							"type": "string"
+						}
+					},
+					{
+						"description": "Part of the customer name or email, any letter case.",
+						"in": "query",
+						"name": "customer",
+						"required": false,
+						"schema": {
+							"maxLength": 100,
+							"minLength": 2,
+							"type": "string"
+						}
+					},
+					{
+						"description": "Only `true` is accepted: payments with at least one failed attempt.",
+						"in": "query",
+						"name": "hasFailedAttempt",
+						"required": false,
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PaymentRowPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Search payments",
+				"tags": [
+					"Payments"
+				],
+				"x-paginated": true
+			},
 			"post": {
 				"description": "Starts a payment for the full outstanding balance of an invoice and opens the provider checkout page. The amount, currency and gateway are never taken from the request. Whether the payment succeeded is decided only by the verified webhook, never by this answer.",
 				"operationId": "Payment_create",
@@ -3998,6 +4558,102 @@
 					}
 				],
 				"summary": "Get one of my payments",
+				"tags": [
+					"Payments"
+				]
+			}
+		},
+		"/api/v1/payments/{id}/review": {
+			"get": {
+				"description": "The payment, its invoice, every attempt with its failure, and the provider events (outcome only, never the payload). Staff and admin only. Out of scope answers 404.",
+				"operationId": "Payment_review",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PaymentReviewEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Review one payment",
 				"tags": [
 					"Payments"
 				]

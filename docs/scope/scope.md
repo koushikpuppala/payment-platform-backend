@@ -226,10 +226,10 @@ Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0001-a
 Staff search payments in their branches, open payment details and review failures. Thin screens. Backend and frontend.
 **Done when:** staff find payments by customer, invoice, status or provider reference within their branches only, open details with attempts, and see failed attempts; out of branch ids return not found.
 - [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
-- [ ] Build it: `/develop staff payment search and failure review`
-  - [ ] Payment list with filters and the review route (AC-1 to AC-6)
-  - [ ] API tests and OpenAPI (AC-1 to AC-6, AC-8)
-  - [ ] Frontend `/staff/payments` list and `/staff/payments/[id]` review (AC-7)
+- [x] Build it: `/develop staff payment search and failure review`
+  - [x] Payment list with filters and the review route (AC-1 to AC-6)
+  - [x] API tests and OpenAPI (AC-1 to AC-6, AC-8)
+  - [x] Frontend `/staff/payments` list and `/staff/payments/[id]` review (AC-7)
 - [ ] Verify it: `/check verify staff payment search and failure review`
 - [ ] Test it: `/test staff payment search and failure review`
 Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0003-staff-payment-search](../specs/0007-account-audit-search-razorpay/0003-staff-payment-search.md) · code in `src/modules/payments/` (backend), `src/app/(staff)/staff/payments/` (frontend)
