@@ -62,8 +62,21 @@ export type GatewayAdapter = {
 /** Why a provider call failed, in the words we store as `failure_code`. */
 export type GatewayFailureCode = 'timeout' | 'provider_error'
 
-/** The pick for a new attempt, and why. Both are stored on the attempt's routing snapshot. */
+/** The pick for a new attempt, and why. All of it is stored on the attempt's routing snapshot. */
 export type GatewayChoice = {
 	gateway: Gateway
-	reason: 'inr_razorpay_enabled' | 'default_stripe'
+	reason: 'weighted' | 'international_stripe'
+	/** The weights of the eligible gateways at the moment of the pick (empty for an international payment). */
+	weights: Partial<Record<'stripe' | 'razorpay' | 'cashfree', number>>
+	/** The roll in 0 to the total weight that chose it. Null when there was nothing to roll. */
+	roll: number | null
+}
+
+/** How healthy a gateway looks from its recent calls. */
+export type GatewayHealthView = {
+	status: 'HEALTHY' | 'DEGRADED' | 'DOWN'
+	consecutiveFailures: number
+	lastErrorCode: string | null
+	lastSuccessAt: string | null
+	lastFailureAt: string | null
 }

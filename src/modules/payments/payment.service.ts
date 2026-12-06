@@ -21,7 +21,8 @@ import type { AuditEntry } from '../../types/audit.js'
 import type { CheckoutSession } from '../../types/gateway.js'
 import type { CreateStep } from '../../types/payment.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
-import { chooseGateway } from '../gateways/chooseGateway.js'
+import { GatewayHealthService } from '../gateways/gatewayHealth.service.js'
+import { RoutingService } from '../gateways/routing.service.js'
 import { callProvider } from '../gateways/callProvider.js'
 import { GatewayFailure } from '../gateways/gatewayFailure.js'
 import { GatewayRegistry } from '../gateways/gatewayRegistry.js'
@@ -51,6 +52,8 @@ export class PaymentService {
 		private readonly config: Configuration,
 		private readonly gateways: GatewayRegistry,
 		private readonly scope: AccessScopeService,
+		private readonly routing: RoutingService,
+		private readonly health: GatewayHealthService,
 	) {}
 
 	/**
@@ -304,9 +307,12 @@ export class PaymentService {
 
 			const saved = await this.saveSession(attempt, session)
 
+			await this.recordHealth(attempt.gateway, true)
+
 			return toPaymentDto(payment, saved, this.clock.now())
 		} catch (error) {
 			if (error instanceof GatewayFailure) {
+				await this.recordHealth(attempt.gateway, false, error.code)
 				await this.saveFailure(payment, attempt, invoice, error)
 
 				throw this.exceptionFor(error.code)
@@ -314,6 +320,20 @@ export class PaymentService {
 
 			throw error
 		}
+	}
+
+	// Health is recorded after the provider call and outside any transaction. It can never fail a payment.
+	private async recordHealth(
+		gateway: Gateway,
+		ok: boolean,
+		code = 'provider_error',
+	): Promise<void> {
+		const now = this.clock.now()
+
+		await (ok
+			? this.health.recordSuccess(gateway, now)
+			: this.health.recordFailure(gateway, code, now)
+		).catch(() => undefined)
 	}
 
 	// One statement, no locks: the attempt moves from created to pending with the provider's answer.
@@ -440,21 +460,14 @@ export class PaymentService {
 		return owed
 	}
 
-	// The gateway for a new attempt is picked here, from the live gateway settings read in this transaction (never
-	// cached, spec 0001 rule 14). With no adapter for the pick, the customer is told the service is unavailable.
+	// The gateway for a new attempt is picked here by `RoutingService`, from the live settings read in this transaction.
 	private async addAttempt(
 		tx: Prisma.TransactionClient,
 		payment: Payment,
 		attemptNumber: number,
 		now: Date,
 	): Promise<PaymentAttempt> {
-		const razorpay = await tx.gatewayConfig.findUnique({ where: { gateway: Gateway.RAZORPAY } })
-		const choice = chooseGateway(payment.currency, razorpay?.enabled === true, g =>
-			this.gateways.has(g),
-		)
-
-		if (!this.gateways.has(choice.gateway))
-			throw new AppException('SERVICE_UNAVAILABLE', 'Card payments are not available right now.')
+		const choice = await this.routing.pick(tx, payment.currency)
 
 		return tx.paymentAttempt.create({
 			data: {
@@ -464,8 +477,12 @@ export class PaymentService {
 				status: AttemptStatus.CREATED,
 				amountMinor: payment.amountMinor,
 				currency: payment.currency,
-				// Real weighted routing arrives in row 17 and replaces `chooseGateway`.
-				routingSnapshot: { gateway: choice.gateway.toLowerCase(), reason: choice.reason },
+				routingSnapshot: {
+					gateway: choice.gateway.toLowerCase(),
+					reason: choice.reason,
+					weights: choice.weights,
+					roll: choice.roll,
+				},
 				createdAt: now,
 			},
 		})

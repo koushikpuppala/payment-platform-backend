@@ -53,11 +53,17 @@ describe('Razorpay gateway (e2e)', () => {
 			.post('/api/v1/payments')
 			.set('Idempotency-Key', nextKey())
 			.send({ invoiceId })
-	const enable = (on: boolean) =>
-		db.gatewayConfig.update({
+	// Razorpay on means Stripe off for INR, so the weighted pick is certain.
+	const enable = async (on: boolean) => {
+		await db.gatewayConfig.update({
 			where: { gateway: 'RAZORPAY' },
 			data: on ? { enabled: true, weight: 50 } : { enabled: false, weight: 0 },
 		})
+		await db.gatewayConfig.update({
+			where: { gateway: 'STRIPE' },
+			data: on ? { enabled: false, weight: 0 } : { enabled: true, weight: 100 },
+		})
+	}
 	const hook = (body: string, signature?: string) => {
 		const call = request(app.getHttpServer())
 			.post('/api/v1/webhooks/razorpay')
@@ -115,7 +121,9 @@ describe('Razorpay gateway (e2e)', () => {
 			expect(response.body.result.checkoutUrl).toMatch(/^https:\/\/checkout\.stripe\.com\//)
 			expect((await db.paymentAttempt.findFirstOrThrow()).routingSnapshot).toEqual({
 				gateway: 'stripe',
-				reason: 'default_stripe',
+				reason: 'weighted',
+				weights: { stripe: 100 },
+				roll: expect.any(Number),
 			})
 			expect(razorpay.calls).toHaveLength(0)
 		})
@@ -135,7 +143,9 @@ describe('Razorpay gateway (e2e)', () => {
 			expect(attempts.map(a => a.gateway)).toEqual(['RAZORPAY', 'STRIPE'])
 			expect(attempts[0]?.routingSnapshot).toEqual({
 				gateway: 'razorpay',
-				reason: 'inr_razorpay_enabled',
+				reason: 'weighted',
+				weights: { razorpay: 50 },
+				roll: expect.any(Number),
 			})
 		})
 	})

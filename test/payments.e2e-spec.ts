@@ -120,7 +120,7 @@ describe('Payments: pay an invoice through Stripe (e2e)', () => {
 			attemptNumber: 1,
 			gateway: 'STRIPE',
 			status: AttemptStatus.PENDING,
-			routingSnapshot: { gateway: 'stripe', reason: 'default_stripe' },
+			routingSnapshot: { gateway: 'stripe', reason: 'weighted', weights: { stripe: 100 } },
 		})
 		expect(payment.attempts[0]?.providerReference).toMatch(/^cs_test_/)
 		expect(payment.attempts[0]?.startedAt).toBeInstanceOf(Date)
