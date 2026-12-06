@@ -9,6 +9,8 @@ import type {
 	GatewayHeaders,
 	FetchStatusInput,
 	ProviderStatus,
+	CreateRefundInput,
+	RefundAnswer,
 } from '../../src/types/gateway.js'
 
 /** The webhook secret every test signs with. */
@@ -32,6 +34,17 @@ export class FakeAdapter implements GatewayAdapter {
 	/** What `fetchStatus` answers, per provider reference. A test sets it; the default is still pending. */
 	readonly statuses = new Map<string, ProviderStatus>()
 	statusFails = false
+	/** What `createRefund` answers. A test sets it; `throw` makes the call fail like a network error. */
+	refundAnswer: RefundAnswer | 'throw' = { providerRefundId: 're_test_1', status: 'pending' }
+	readonly refundCalls: CreateRefundInput[] = []
+
+	async createRefund(input: CreateRefundInput): Promise<RefundAnswer> {
+		this.refundCalls.push(input)
+
+		if (this.refundAnswer === 'throw') throw new Error('provider down')
+
+		return this.refundAnswer
+	}
 
 	async fetchStatus(input: FetchStatusInput): Promise<ProviderStatus> {
 		if (this.statusFails) throw new Error('provider down')

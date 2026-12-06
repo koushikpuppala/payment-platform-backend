@@ -12,6 +12,10 @@ const kindOf = (event: string, status: string | undefined): GatewayEventKind => 
 			return 'payment_expired'
 		case 'payment_link.cancelled':
 			return 'payment_failed'
+		case 'refund.processed':
+			return 'refund_succeeded'
+		case 'refund.failed':
+			return 'refund_failed'
 		default:
 			// payment_link.partially_paid and every other event: stored, nothing to apply.
 			return 'ignored'
@@ -24,7 +28,8 @@ const kindOf = (event: string, status: string | undefined): GatewayEventKind => 
  */
 export const toGatewayEvent = (rawBody: Buffer, body: RazorpayWebhookBody): GatewayEvent => {
 	const link = body.payload?.payment_link?.entity
-	const currency = link?.currency?.toUpperCase()
+	const refund = body.payload?.refund?.entity
+	const currency = (link?.currency ?? refund?.currency)?.toUpperCase()
 
 	return {
 		id: createHash('sha256').update(rawBody).digest('hex'),
@@ -33,7 +38,14 @@ export const toGatewayEvent = (rawBody: Buffer, body: RazorpayWebhookBody): Gate
 		kind: kindOf(body.event, link?.status),
 		attemptId: link?.notes?.attempt_id ?? null,
 		providerReference: link?.id ?? null,
-		amountMinor: typeof link?.amount_paid === 'number' ? BigInt(link.amount_paid) : null,
+		refundId: refund?.notes?.refund_id ?? null,
+		providerRefundId: refund?.id ?? null,
+		amountMinor:
+			typeof refund?.amount === 'number'
+				? BigInt(refund.amount)
+				: typeof link?.amount_paid === 'number'
+					? BigInt(link.amount_paid)
+					: null,
 		currency:
 			currency && (Object.values(Currency) as string[]).includes(currency)
 				? (currency as Currency)

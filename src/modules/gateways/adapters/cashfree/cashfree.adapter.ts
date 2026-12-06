@@ -4,6 +4,9 @@ import { Gateway } from '../../../../generated/prisma/client.js'
 import type {
 	CashfreeAnswer,
 	CashfreeLink,
+	CashfreeOrder,
+	CashfreeRefundAnswer,
+	CashfreeReply,
 	CashfreeWebhookBody,
 } from '../../../../types/cashfree.js'
 import type {
@@ -14,6 +17,8 @@ import type {
 	GatewayHeaders,
 	FetchStatusInput,
 	ProviderStatus,
+	CreateRefundInput,
+	RefundAnswer,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './cashfreeEvent.js'
@@ -70,6 +75,52 @@ export class CashfreeAdapter implements GatewayAdapter {
 			expiresAt: link.link_expiry_time
 				? new Date(link.link_expiry_time).toISOString()
 				: new Date(input.expiresAtSeconds * 1000).toISOString(),
+		}
+	}
+
+	/**
+	 * Refunds part of the order paid through a link. Our refund id is Cashfree's `refund_id`, which it refuses to take
+	 * twice, so a repeat finds the same refund. A 4xx answer is `failed`; anything else throws and is retried.
+	 */
+	async createRefund(input: CreateRefundInput, signal?: AbortSignal): Promise<RefundAnswer> {
+		const orders = await this.callJson<CashfreeOrder[]>(
+			'GET',
+			`/links/${encodeURIComponent(input.providerReference)}/orders`,
+			signal,
+		)
+		const paid = (Array.isArray(orders.body) ? orders.body : []).find(
+			o => o.order_status === 'PAID',
+		)
+
+		if (!orders.ok || !paid?.order_id)
+			return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
+
+		const answer = await this.callJson<CashfreeRefundAnswer>(
+			'POST',
+			`/orders/${encodeURIComponent(paid.order_id)}/refunds`,
+			signal,
+			{
+				refund_id: input.refundId,
+				refund_amount: toRupeeString(input.amountMinor),
+				refund_note: 'Refund',
+			},
+		)
+
+		if (answer.status >= 500 || answer.status === 0)
+			throw new GatewayFailure('provider_error', 'The payment provider failed.')
+
+		if (!answer.ok)
+			return { providerRefundId: null, status: 'failed', failureCode: 'refund_refused' }
+
+		return {
+			providerRefundId:
+				answer.body.cf_refund_id !== undefined ? String(answer.body.cf_refund_id) : null,
+			status:
+				answer.body.refund_status === 'SUCCESS'
+					? 'succeeded'
+					: answer.body.refund_status === 'CANCELLED'
+						? 'failed'
+						: 'pending',
 		}
 	}
 
@@ -158,5 +209,31 @@ export class CashfreeAdapter implements GatewayAdapter {
 		if (!response.ok) return { ok: false }
 
 		return { ok: true, body: (await response.json()) as CashfreeLink }
+	}
+
+	// A call that tells a refusal (4xx) from a failure (5xx or no answer) by status, for the refund path.
+	private async callJson<T>(
+		method: 'GET' | 'POST',
+		path: string,
+		signal: AbortSignal | undefined,
+		body?: object,
+	): Promise<CashfreeReply<T>> {
+		const response = await fetch(`${BASE[this.env]}${path}`, {
+			method,
+			signal,
+			headers: {
+				'content-type': 'application/json',
+				'x-api-version': API_VERSION,
+				'x-client-id': this.clientId,
+				'x-client-secret': this.clientSecret,
+			},
+			body: body ? JSON.stringify(body) : undefined,
+		})
+
+		return {
+			ok: response.ok,
+			status: response.status,
+			body: (await response.json().catch(() => ({}))) as T,
+		}
 	}
 }

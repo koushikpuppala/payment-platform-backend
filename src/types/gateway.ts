@@ -32,6 +32,8 @@ export type GatewayEventKind =
 	| 'payment_pending'
 	| 'payment_failed'
 	| 'payment_expired'
+	| 'refund_succeeded'
+	| 'refund_failed'
 	| 'ignored'
 
 /** A provider event after its signature was checked. Only adapters build one, so only adapters know the raw shape. */
@@ -47,6 +49,9 @@ export type GatewayEvent = {
 	providerReference: string | null
 	amountMinor: bigint | null
 	currency: Currency | null
+	/** For a refund event: our refund id (from the metadata we sent), and the provider's own refund id. */
+	refundId?: string | null
+	providerRefundId?: string | null
 	/** The event as the provider sent it, stored for support. Checkout events carry no card data. */
 	payload: unknown
 }
@@ -55,6 +60,23 @@ export type GatewayEvent = {
 export type FetchStatusInput = {
 	attemptId: string
 	providerReference: string
+}
+
+/** What an adapter needs to refund part or all of a paid attempt. */
+export type CreateRefundInput = {
+	/** Our refund id. It is the provider's idempotency key or reference, so a repeat is the same refund. */
+	refundId: string
+	attemptId: string
+	providerReference: string
+	amountMinor: bigint
+	currency: Currency
+}
+
+/** The provider's answer to a refund request. `failed` is a refusal, with a short safe code. */
+export type RefundAnswer = {
+	providerRefundId: string | null
+	status: 'succeeded' | 'pending' | 'failed'
+	failureCode?: string
 }
 
 /** What the provider says now. `pending` means still open and unpaid. */
@@ -69,6 +91,8 @@ export type ProviderStatus = {
 export type GatewayAdapter = {
 	readonly gateway: Gateway
 	createCheckout(input: CreateCheckoutInput, signal?: AbortSignal): Promise<CheckoutSession>
+	/** Refunds `input.amountMinor` of a paid attempt (spec 0008 F-AC-3). A provider refusal is `failed`, anything else throws. */
+	createRefund(input: CreateRefundInput, signal?: AbortSignal): Promise<RefundAnswer>
 	/** Asks the provider what really happened to an attempt (spec 0008 E-AC-1). Used by reconcile, never by the webhook. */
 	fetchStatus(input: FetchStatusInput, signal?: AbortSignal): Promise<ProviderStatus>
 	/** Checks the signature on the exact bytes received. Returns null for a missing, wrong or stale signature. */
@@ -96,3 +120,9 @@ export type GatewayHealthView = {
 	lastSuccessAt: string | null
 	lastFailureAt: string | null
 }
+
+/** What a refund event may carry in its payload: a short failure code from the provider or from our own call. */
+export type RefundEventPayload = { failureCode?: string } | null
+
+/** A database or provider error that carries a code. */
+export type CodedError = { code?: string }
