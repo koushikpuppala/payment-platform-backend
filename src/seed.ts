@@ -10,6 +10,7 @@ import { DatabaseService } from './database/database.service.js'
 import { seedAdmin, seedDemoData } from './database/seedDemoData.js'
 import { seedReferenceData } from './database/seedReferenceData.js'
 
+// A command line tool: it prints to the terminal on purpose, so it uses `console.log` and not `LoggerService`.
 const config = new Configuration()
 const db = new DatabaseService(config)
 

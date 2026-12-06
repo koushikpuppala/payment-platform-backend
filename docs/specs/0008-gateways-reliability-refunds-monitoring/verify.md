@@ -32,7 +32,7 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 - [ ] `insert into outbox_events (type, aggregate_type, aggregate_id, payload) values ('payment.reconcile','payment_attempt','<id>','{}')` with the worker on → within `OUTBOX_POLL_SECONDS` the row is `sent` → C-AC-2
 - [ ] Make a handler fail (a reconcile for an attempt with wrong provider keys) → `attempts` 1, `last_error` a short code, `available_at` 30 seconds later, then 60, 120 → C-AC-2
 - [ ] After `OUTBOX_MAX_ATTEMPTS` failures the row is `dead`; `GET /api/v1/outbox?status=DEAD` lists it without a payload; `POST /api/v1/outbox/<id>/requeue` as admin or staff puts it back → C-AC-5
-- [ ] Stop the app while a job runs, start it again → the job runs again after its 60 second lease → C-AC-2
+- [ ] Stop the app while a job runs, start it again → the job runs again after its lease (5 minutes at least) → C-AC-2
 - [ ] A customer token on `/api/v1/outbox` → 403 → C-AC-5
 - [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) → green → C-AC-1 to C-AC-5
 

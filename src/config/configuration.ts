@@ -6,6 +6,7 @@ const LOG_LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error']
 
 /** The shortest access token secret production accepts (HS256 wants a key as long as its 256 bit hash). */
 const MIN_SECRET_BYTES = 32
+const SAMPLE_JWT_ACCESS_SECRET = 'dev-only-access-secret-change-me-0123456789abcdef'
 
 /**
  * Every setting the app reads from the environment, read once and typed.
@@ -123,6 +124,9 @@ export class Configuration {
 			problems.push(
 				`JWT_ACCESS_SECRET is shorter than ${MIN_SECRET_BYTES} bytes: use 32 random bytes`,
 			)
+
+		if (this.jwtAccessSecret === SAMPLE_JWT_ACCESS_SECRET)
+			problems.push('JWT_ACCESS_SECRET is the sample value from .env.example: use 32 random bytes')
 
 		if (this.sentry.enabled && !this.sentry.dsn)
 			problems.push('ENABLE_SENTRY is true but SENTRY_DSN is empty')
