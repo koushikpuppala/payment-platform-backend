@@ -1,9 +1,14 @@
 import { Gateway } from '../../src/generated/prisma/client.js'
+import { StripeAdapter } from '../../src/modules/gateways/adapters/stripe/stripe.adapter.js'
 import type {
 	CheckoutSession,
 	CreateCheckoutInput,
 	GatewayAdapter,
+	GatewayEvent,
 } from '../../src/types/gateway.js'
+
+/** The webhook secret every test signs with. */
+export const TEST_WEBHOOK_SECRET = 'whsec_test_secret'
 
 export type FakeMode = 'ok' | 'hang' | 'refuse'
 
@@ -17,6 +22,12 @@ export class FakeAdapter implements GatewayAdapter {
 	mode: FakeMode = 'ok'
 	readonly calls: CreateCheckoutInput[] = []
 	private readonly sessions = new Map<string, CheckoutSession>()
+	// Webhook checks run the real Stripe signature code with a test secret: only the checkout call is faked.
+	private readonly verifier = new StripeAdapter('sk_test_unused', 1000, TEST_WEBHOOK_SECRET)
+
+	verifyWebhook(rawBody: Buffer, signature: string | undefined): GatewayEvent | null {
+		return this.verifier.verifyWebhook(rawBody, signature)
+	}
 
 	async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
 		this.calls.push(input)

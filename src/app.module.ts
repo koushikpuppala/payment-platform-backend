@@ -9,6 +9,7 @@ import { HealthModule } from './modules/health/health.module.js'
 import { GatewaysModule } from './modules/gateways/gateways.module.js'
 import { InvoiceModule } from './modules/invoices/invoice.module.js'
 import { PaymentModule } from './modules/payments/payment.module.js'
+import { WebhookModule } from './modules/webhooks/webhook.module.js'
 import { RedisModule } from './redis/redis.module.js'
 
 @Module({
@@ -26,6 +27,7 @@ import { RedisModule } from './redis/redis.module.js'
 		InvoiceModule,
 		GatewaysModule,
 		PaymentModule,
+		WebhookModule,
 	],
 })
 export class AppModule {}

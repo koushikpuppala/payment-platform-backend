@@ -14,3 +14,10 @@ export const toMoney = (amount: bigint, currency: Currency): Money => {
 
 	return { amount: plain, currency }
 }
+
+/** The smaller of two money amounts. `Math.min` does not take a `bigint`. */
+export const minMinor = (a: bigint, b: bigint): bigint => {
+	if (a < b) return a
+
+	return b
+}

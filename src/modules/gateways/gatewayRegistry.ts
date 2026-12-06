@@ -16,7 +16,11 @@ export class GatewayRegistry {
 		if (config.stripeSecretKey)
 			this.adapters.set(
 				Gateway.STRIPE,
-				new StripeAdapter(config.stripeSecretKey, config.gatewayTimeoutMs),
+				new StripeAdapter(
+					config.stripeSecretKey,
+					config.gatewayTimeoutMs,
+					config.stripeWebhookSecret,
+				),
 			)
 	}
 
