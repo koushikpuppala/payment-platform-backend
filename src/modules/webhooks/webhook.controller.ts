@@ -1,4 +1,4 @@
-import { Controller, Headers, HttpCode, Post, type RawBodyRequest, Req } from '@nestjs/common'
+import { Controller, HttpCode, Post, type RawBodyRequest, Req } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { SkipThrottle } from '@nestjs/throttler'
 import type { Request } from 'express'
@@ -6,7 +6,18 @@ import { Message } from '../../common/decorators/message.decorator.js'
 import { Public } from '../../common/decorators/public.decorator.js'
 import { ApiNullEnvelope } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
+import { Gateway } from '../../generated/prisma/client.js'
+import type { GatewayHeaders } from '../../types/gateway.js'
 import { WebhookService } from './webhook.service.js'
+
+// The headers an adapter may read, with lower case names and a single text value each.
+const headersOf = (request: Request): GatewayHeaders =>
+	Object.fromEntries(
+		Object.entries(request.headers).map(([name, value]) => [
+			name.toLowerCase(),
+			Array.isArray(value) ? value[0] : value,
+		]),
+	)
 
 /**
  * Where the payment providers tell us what happened. Public (no API key, no user) and unthrottled: the provider
@@ -29,10 +40,23 @@ export class WebhookController {
 	})
 	@ApiNullEnvelope()
 	@ApiStandardErrors({ public: true, unthrottled: true })
-	async stripe(
-		@Req() request: RawBodyRequest<Request>,
-		@Headers('stripe-signature') signature: string | undefined,
-	) {
-		return this.webhooks.handleStripe(request.rawBody, signature)
+	async stripe(@Req() request: RawBodyRequest<Request>) {
+		return this.webhooks.handle(Gateway.STRIPE, request.rawBody, headersOf(request))
+	}
+
+	@Post('razorpay')
+	@HttpCode(200)
+	@Public()
+	@SkipThrottle()
+	@Message('Webhook received.')
+	@ApiOperation({
+		summary: 'Razorpay webhook',
+		description:
+			'Called by Razorpay. The `X-Razorpay-Signature` header is the HMAC SHA256 of the exact request bytes. A missing or wrong signature answers 400 and changes nothing. A repeated event answers 200 and changes nothing.',
+	})
+	@ApiNullEnvelope()
+	@ApiStandardErrors({ public: true, unthrottled: true })
+	async razorpay(@Req() request: RawBodyRequest<Request>) {
+		return this.webhooks.handle(Gateway.RAZORPAY, request.rawBody, headersOf(request))
 	}
 }

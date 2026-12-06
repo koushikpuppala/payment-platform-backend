@@ -5,6 +5,7 @@ import type {
 	CreateCheckoutInput,
 	GatewayAdapter,
 	GatewayEvent,
+	GatewayHeaders,
 } from '../../../../types/gateway.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './stripeEvent.js'
@@ -68,7 +69,9 @@ export class StripeAdapter implements GatewayAdapter {
 	 * Checks the `stripe-signature` header against the exact bytes received (Stripe's `constructEvent`, which also
 	 * refuses a timestamp more than five minutes old). Anything wrong, or no webhook secret, gives null.
 	 */
-	verifyWebhook(rawBody: Buffer, signature: string | undefined): GatewayEvent | null {
+	verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null {
+		const signature = headers['stripe-signature']
+
 		if (!signature || !this.webhookSecret) return null
 
 		try {

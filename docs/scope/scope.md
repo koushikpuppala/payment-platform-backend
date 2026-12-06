@@ -240,11 +240,11 @@ Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0003-s
 Razorpay adapter behind the common interface: create, status, verify, refund, webhook signature and transaction details. Backend, with the Razorpay checkout in the frontend.
 **Done when:** an invoice can be paid in Razorpay test mode, its webhook is signature verified and deduplicated, and adapter tests use mocked responses.
 - [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
-- [ ] Build it: `/develop Razorpay gateway`
-  - [ ] Gateway neutral payment creation and webhook route, `chooseGateway`, header based `verifyWebhook` (AC-5, AC-7, AC-8)
-  - [ ] Razorpay adapter: Payment Link create with lookup first (AC-1 to AC-4)
-  - [ ] Razorpay webhook, tests and OpenAPI (AC-6)
-  - [ ] Frontend checkout address allow list (AC-9)
+- [x] Build it: `/develop Razorpay gateway`
+  - [x] Gateway neutral payment creation and webhook route, `chooseGateway`, header based `verifyWebhook` (AC-5, AC-7, AC-8)
+  - [x] Razorpay adapter: Payment Link create with lookup first (AC-1 to AC-4)
+  - [x] Razorpay webhook, tests and OpenAPI (AC-6)
+  - [x] Frontend checkout address allow list (AC-9)
 - [ ] Verify it: `/check verify Razorpay gateway`
 - [ ] Test it: `/test Razorpay gateway`
 Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0004-razorpay-gateway](../specs/0007-account-audit-search-razorpay/0004-razorpay-gateway.md) · code in `src/modules/gateways/adapters/razorpay/`, `src/modules/webhooks/` (backend), `src/constants/payments.ts` (frontend)

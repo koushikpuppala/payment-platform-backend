@@ -52,3 +52,21 @@ _Steps derived from the spec 0007 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 and AC-3 list steps · AC-2 filter steps · AC-4 review and not found steps · AC-5 flagged events step · AC-6 no payload step · AC-7 UI steps · AC-8 the API and component tests
+
+## Child 0004 · Razorpay gateway (row 15)
+
+### UI / manual
+- [ ] Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (test mode), restart, and `update gateway_configs set enabled = true, weight = 50 where gateway = 'razorpay'` → an INR invoice's Pay button opens a `rzp.io` page; a USD invoice still opens Stripe → AC-1, AC-2, AC-5, AC-9
+- [ ] Pay the test link and point Razorpay's webhook (a tunnel) at `/api/v1/webhooks/razorpay` → `/payments/<id>` goes from "Waiting for confirmation" to "Payment received" and the invoice shows Paid → AC-6, AC-7
+- [ ] Switch Razorpay back off in `gateway_configs` → the next INR payment goes to Stripe → AC-5
+
+### Commands
+- [ ] `curl -X POST localhost:8080/api/v1/webhooks/razorpay -d '{}'` with no signature, and with a wrong one → 400 `WEBHOOK_SIGNATURE_INVALID`, and `payment_events` does not grow → AC-6
+- [ ] Unset `RAZORPAY_WEBHOOK_SECRET` and send any signature → 400 (it fails closed) → AC-6
+- [ ] Send the same signed body twice, the second with a different `X-Razorpay-Event-Id` → both 200, one `payment_events` row → AC-6
+- [ ] A signed `payment_link.paid` with a lower `amount_paid` → 200, event outcome `failed` with `amount_mismatch`, no payment change → AC-6, AC-7
+- [ ] `select gateway, routing_snapshot from payment_attempts order by created_at` → `razorpay` with `inr_razorpay_enabled`, `stripe` with `default_stripe` → AC-5
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm typecheck`, `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-9
+
+### Acceptance-criteria coverage
+- AC-1 and AC-2 link steps and adapter unit tests · AC-3 status page unchanged · AC-4 lookup unit test · AC-5 pick steps and `chooseGateway` test · AC-6 webhook steps · AC-7 paid and mismatch steps · AC-8 the Stripe webhook tests still green · AC-9 allow list test

@@ -1,10 +1,12 @@
 import { Gateway } from '../../src/generated/prisma/client.js'
+import { RazorpayAdapter } from '../../src/modules/gateways/adapters/razorpay/razorpay.adapter.js'
 import { StripeAdapter } from '../../src/modules/gateways/adapters/stripe/stripe.adapter.js'
 import type {
 	CheckoutSession,
 	CreateCheckoutInput,
 	GatewayAdapter,
 	GatewayEvent,
+	GatewayHeaders,
 } from '../../src/types/gateway.js'
 
 /** The webhook secret every test signs with. */
@@ -25,8 +27,8 @@ export class FakeAdapter implements GatewayAdapter {
 	// Webhook checks run the real Stripe signature code with a test secret: only the checkout call is faked.
 	private readonly verifier = new StripeAdapter('sk_test_unused', 1000, TEST_WEBHOOK_SECRET)
 
-	verifyWebhook(rawBody: Buffer, signature: string | undefined): GatewayEvent | null {
-		return this.verifier.verifyWebhook(rawBody, signature)
+	verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null {
+		return this.verifier.verifyWebhook(rawBody, headers)
 	}
 
 	async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
@@ -52,8 +54,35 @@ export class FakeAdapter implements GatewayAdapter {
 	}
 }
 
-/** What `createApp({ gateways })` takes: one fake adapter for Stripe. */
-export const fakeRegistry = (adapter: FakeAdapter) => ({
-	has: (gateway: Gateway) => gateway === Gateway.STRIPE,
-	get: () => adapter,
+/** The secret every Razorpay test webhook is signed with. */
+export const TEST_RAZORPAY_SECRET = 'rzp_test_webhook_secret'
+
+/** A stand in for Razorpay: a fake Payment Link on `rzp.io`, the real signature check with a test secret. */
+export class FakeRazorpayAdapter extends FakeAdapter {
+	private readonly razorpayVerifier = new RazorpayAdapter(
+		'rzp_test_key',
+		'rzp_secret',
+		TEST_RAZORPAY_SECRET,
+	)
+
+	override verifyWebhook(rawBody: Buffer, headers: GatewayHeaders): GatewayEvent | null {
+		return this.razorpayVerifier.verifyWebhook(rawBody, headers)
+	}
+
+	override async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
+		const session = await super.createCheckout(input)
+
+		return {
+			providerReference: session.providerReference.replace('cs_test_', 'plink_'),
+			checkoutUrl: `https://rzp.io/i/${input.attemptId.slice(0, 8)}`,
+			expiresAt: session.expiresAt,
+		}
+	}
+}
+
+/** What `createApp({ gateways })` takes: a fake for Stripe, and optionally one for Razorpay. */
+export const fakeRegistry = (stripe: FakeAdapter, razorpay?: FakeRazorpayAdapter) => ({
+	has: (gateway: Gateway) =>
+		gateway === Gateway.STRIPE || (gateway === Gateway.RAZORPAY && razorpay !== undefined),
+	get: (gateway: Gateway) => (gateway === Gateway.RAZORPAY && razorpay ? razorpay : stripe),
 })

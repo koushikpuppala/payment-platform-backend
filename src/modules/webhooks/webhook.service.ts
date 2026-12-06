@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { AppException } from '../../common/errors/appException.js'
-import { Gateway } from '../../generated/prisma/client.js'
+import type { Gateway } from '../../generated/prisma/client.js'
+import type { GatewayHeaders } from '../../types/gateway.js'
 import { GatewayRegistry } from '../gateways/gatewayRegistry.js'
 import { PaymentProcessingService } from '../payments/paymentProcessing.service.js'
 
@@ -15,18 +16,24 @@ export class WebhookService {
 		private readonly processing: PaymentProcessingService,
 	) {}
 
-	async handleStripe(rawBody: Buffer | undefined, signature: string | undefined): Promise<null> {
-		if (!this.gateways.has(Gateway.STRIPE))
-			throw new AppException('SERVICE_UNAVAILABLE', 'Card payments are not available right now.')
+	/** Checks the signature of `gateway`'s webhook, then applies the event. A bad signature changes nothing. */
+	async handle(
+		gateway: Gateway,
+		rawBody: Buffer | undefined,
+		headers: GatewayHeaders,
+	): Promise<null> {
+		if (!this.gateways.has(gateway))
+			throw new AppException(
+				'SERVICE_UNAVAILABLE',
+				'This payment method is not available right now.',
+			)
 
-		const event = rawBody
-			? this.gateways.get(Gateway.STRIPE).verifyWebhook(rawBody, signature)
-			: null
+		const event = rawBody ? this.gateways.get(gateway).verifyWebhook(rawBody, headers) : null
 
 		if (!event)
 			throw new AppException('WEBHOOK_SIGNATURE_INVALID', 'The webhook signature is not valid.')
 
-		await this.processing.process(Gateway.STRIPE, event)
+		await this.processing.process(gateway, event)
 
 		return null
 	}
