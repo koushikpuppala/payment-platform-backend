@@ -25,7 +25,7 @@ Each new attempt picks a gateway in `RoutingService`. An invoice that is not INR
 
 ## Health
 
-Health is recorded after every provider call, outside any payment transaction: three failures in a row is `degraded`, five is `down`, one success resets it. A down gateway is skipped for new attempts until a success.
+Health is recorded after every provider call, outside any payment transaction: three failures in a row is `degraded`, five is `down`, one success resets it. A down gateway is skipped for new attempts for 60 seconds after its last failure, then the next attempt is a probe: a success sets it healthy, a failure restarts the wait. Saving its settings in `/admin/gateways` also resets it.
 
 ## Webhooks
 

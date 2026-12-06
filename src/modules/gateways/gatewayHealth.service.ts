@@ -20,6 +20,13 @@ export class GatewayHealthService {
 			WHERE gateway = ${Prisma.sql`${gateway.toLowerCase()}::"Gateway"`}`
 	}
 
+	/** A reconcile that got an answer lifts a `down` gateway only. It never clears the create failure count of one that is not down. */
+	async recordRecovery(gateway: Gateway, now: Date): Promise<void> {
+		await this.db.$executeRaw`
+			UPDATE gateway_health SET status = 'healthy', consecutive_failures = 0, last_success_at = ${now}::timestamptz
+			WHERE gateway = ${Prisma.sql`${gateway.toLowerCase()}::"Gateway"`} AND status = 'down'`
+	}
+
 	async recordFailure(gateway: Gateway, code: string, now: Date): Promise<void> {
 		await this.db.$executeRaw`
 			UPDATE gateway_health SET

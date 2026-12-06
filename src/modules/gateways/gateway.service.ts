@@ -80,6 +80,11 @@ export class GatewayService {
 						where: { gateway },
 						data: { enabled: dto.enabled, weight: dto.weight, updatedById: auth.userId },
 					})
+					// Saving the settings is the admin saying "try it again": a down gateway starts clean.
+					await tx.gatewayHealth.updateMany({
+						where: { gateway },
+						data: { status: 'HEALTHY', consecutiveFailures: 0 },
+					})
 					const health = await tx.gatewayHealth.findUnique({ where: { gateway } })
 
 					return { before, dto: this.toDto(after, health ?? undefined) }

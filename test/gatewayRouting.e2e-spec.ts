@@ -142,7 +142,7 @@ describe('Gateway configuration, health and routing (e2e)', () => {
 	})
 
 	describe('health (B-AC-3)', () => {
-		it('counts failures, degrades at 3, goes down at 5, skips a down gateway, and a success recovers it', async () => {
+		it('counts failures, degrades at 3, goes down at 5, skips a down gateway, probes it again after the cool off, and a success recovers it', async () => {
 			await put('RAZORPAY', { enabled: true, weight: 50 }).expect(200)
 			await put('STRIPE', { enabled: false, weight: 0 }).expect(200)
 			razorpay.mode = 'refuse'
@@ -181,6 +181,39 @@ describe('Gateway configuration, health and routing (e2e)', () => {
 				consecutiveFailures: 5,
 				lastErrorCode: 'provider_error',
 			})
+		})
+
+		it('probes a down gateway again after the cool off, and a success brings it back', async () => {
+			await put('RAZORPAY', { enabled: true, weight: 50 }).expect(200)
+			await put('STRIPE', { enabled: false, weight: 0 }).expect(200)
+			await db.gatewayHealth.update({
+				where: { gateway: 'RAZORPAY' },
+				data: { status: 'DOWN', consecutiveFailures: 5, lastFailureAt: new Date() },
+			})
+
+			expect((await pay()).status).toBe(503)
+
+			await db.gatewayHealth.update({
+				where: { gateway: 'RAZORPAY' },
+				data: { lastFailureAt: new Date(Date.now() - 2 * 60_000) },
+			})
+
+			expect((await pay()).status).toBe(201)
+			expect(
+				await db.gatewayHealth.findUniqueOrThrow({ where: { gateway: 'RAZORPAY' } }),
+			).toMatchObject({ status: 'HEALTHY', consecutiveFailures: 0 })
+		})
+
+		it('saving the gateway settings resets a down gateway', async () => {
+			await db.gatewayHealth.update({
+				where: { gateway: 'STRIPE' },
+				data: { status: 'DOWN', consecutiveFailures: 5, lastFailureAt: new Date() },
+			})
+			await put('STRIPE', { enabled: true, weight: 100 }).expect(200)
+
+			expect(
+				await db.gatewayHealth.findUniqueOrThrow({ where: { gateway: 'STRIPE' } }),
+			).toMatchObject({ status: 'HEALTHY', consecutiveFailures: 0 })
 		})
 
 		it('resets a gateway to healthy after a success', async () => {

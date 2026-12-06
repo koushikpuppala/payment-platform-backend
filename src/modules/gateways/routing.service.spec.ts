@@ -1,15 +1,18 @@
 // covers: spec 0008 B-AC-2, B-AC-4
+import type { Clock } from '../../common/clock/clock.js'
 import type { Random } from '../../common/random/random.js'
 import { Gateway } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { GatewayRegistry } from './gatewayRegistry.js'
-import { RoutingService } from './routing.service.js'
+import { DOWN_COOLDOWN_MS, RoutingService } from './routing.service.js'
 
 const config = (gateway: Gateway, weight: number) => ({ gateway, enabled: true, weight })
 
 const build = (options: {
 	configs: { gateway: Gateway; enabled: boolean; weight: number }[]
 	down?: Gateway[]
+	lastFailureAt?: Date
+	now?: Date
 	adapters?: Gateway[]
 	rolls?: number[]
 }) => {
@@ -21,10 +24,22 @@ const build = (options: {
 	} as unknown as GatewayRegistry
 	const tx = {
 		gatewayConfig: { findMany: async () => options.configs.filter(c => c.enabled && c.weight > 0) },
-		gatewayHealth: { findMany: async () => (options.down ?? []).map(gateway => ({ gateway })) },
+		gatewayHealth: {
+			findMany: async () =>
+				(options.down ?? []).map(gateway => ({
+					gateway,
+					lastFailureAt: options.lastFailureAt ?? null,
+				})),
+		},
 	} as unknown as Prisma.TransactionClient
 
-	return { service: new RoutingService(registry, random), tx, random }
+	return {
+		service: new RoutingService(registry, random, {
+			now: () => options.now ?? new Date('2026-12-06T12:00:00Z'),
+		} as Clock),
+		tx,
+		random,
+	}
 }
 
 describe('RoutingService.pick', () => {
@@ -129,5 +144,29 @@ describe('RoutingService.pick', () => {
 
 		expect((await noAdapter.service.pick(noAdapter.tx, 'INR')).gateway).toBe(Gateway.STRIPE)
 		expect((await noAdapter.service.pick(noAdapter.tx, 'INR')).gateway).toBe(Gateway.STRIPE)
+	})
+
+	it('gives a down gateway one new attempt again after the cool off, and not before', async () => {
+		const configs = [config(Gateway.RAZORPAY, 100)]
+		const failedAt = new Date('2026-12-06T12:00:00Z')
+		const soon = build({
+			configs,
+			down: [Gateway.RAZORPAY],
+			lastFailureAt: failedAt,
+			now: new Date(failedAt.getTime() + DOWN_COOLDOWN_MS - 1),
+		})
+
+		await expect(soon.service.pick(soon.tx, 'INR')).rejects.toMatchObject({
+			code: 'SERVICE_UNAVAILABLE',
+		})
+
+		const later = build({
+			configs,
+			down: [Gateway.RAZORPAY],
+			lastFailureAt: failedAt,
+			now: new Date(failedAt.getTime() + DOWN_COOLDOWN_MS),
+		})
+
+		expect(await later.service.pick(later.tx, 'INR')).toMatchObject({ gateway: Gateway.RAZORPAY })
 	})
 })
