@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
+import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
 import { Message } from '../../common/decorators/message.decorator.js'
 import { RequirePermission } from '../../common/decorators/requirePermission.decorator.js'
 import {
@@ -7,18 +8,19 @@ import {
 	ApiPaginatedEnvelope,
 } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
+import type { AuthContext } from '../../types/auth.js'
 import { OutboxEventDto } from './dto/outboxEvent.dto.js'
 import { QueryOutboxDto } from './dto/queryOutbox.dto.js'
 import { OutboxService } from './outbox.service.js'
 
-/** Background jobs, for staff and admin who may reconcile (`payments.reconcile`). */
+/** Background jobs. Every branch's jobs show here, so this is for admin only (`gateways.manage`). */
 @Controller('outbox')
 @ApiTags('Outbox')
 export class OutboxController {
 	constructor(private readonly outbox: OutboxService) {}
 
 	@Get()
-	@RequirePermission('payments.reconcile')
+	@RequirePermission('gateways.manage')
 	@Message('Jobs fetched successfully.')
 	@ApiOperation({
 		summary: 'List background jobs',
@@ -32,7 +34,7 @@ export class OutboxController {
 
 	@Post(':id/requeue')
 	@HttpCode(200)
-	@RequirePermission('payments.reconcile')
+	@RequirePermission('gateways.manage')
 	@Message('Job requeued.')
 	@ApiOperation({
 		summary: 'Requeue a dead job',
@@ -40,8 +42,8 @@ export class OutboxController {
 	})
 	@ApiNullEnvelope()
 	@ApiStandardErrors()
-	async requeue(@Param('id', new ParseUUIDPipe()) id: string) {
-		await this.outbox.requeue(id)
+	async requeue(@Param('id', new ParseUUIDPipe()) id: string, @CurrentAuth() auth: AuthContext) {
+		await this.outbox.requeue(id, auth)
 
 		return null
 	}
