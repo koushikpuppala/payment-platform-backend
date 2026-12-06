@@ -212,10 +212,10 @@ Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0002-a
 Extend the template audit log to record sign in, sign out, reset, role and gateway changes and every payment state change, and add an audit read endpoint behind `audit.read`. The template today records only create, update and delete and forbids any other write path, so this needs a decision. Backend.
 **Done when:** security events and payment status changes each write an audit row in the same transaction where applicable, only holders of `audit.read` can read them, and no secrets are logged.
 - [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
-- [ ] Build it: `/develop audit trail for security and payment events` (build first in this slice)
-  - [ ] Migration for the event actions, actor override, redaction (AC-1 to AC-3)
-  - [ ] Register, sign in, sign out and reuse detection rows (AC-4, AC-8, AC-9)
-  - [ ] Close the two missing payment audit rows, the actor filter, tests and leak scan (AC-5 to AC-7)
+- [x] Build it: `/develop audit trail for security and payment events` (build first in this slice)
+  - [x] Migration for the event actions, actor override, redaction (AC-1 to AC-3)
+  - [x] Register, sign in, sign out and reuse detection rows (AC-4, AC-8, AC-9)
+  - [x] Close the two missing payment audit rows, the actor filter, tests and leak scan (AC-5 to AC-7)
 - [ ] Verify it: `/check verify audit trail for security and payment events`
 - [ ] Test it: `/test audit trail for security and payment events`
 - [ ] Review it (fresh model): `/check review audit trail for security and payment events`

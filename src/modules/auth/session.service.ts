@@ -4,6 +4,8 @@ import { Clock } from '../../common/clock/clock.js'
 import { AppException } from '../../common/errors/appException.js'
 import { LoggerService } from '../../common/logger/logger.service.js'
 import { Configuration } from '../../config/configuration.js'
+import type { AuditEntry } from '../../types/audit.js'
+import { AuditLogService } from '../auditLog/auditLog.service.js'
 import { DatabaseService } from '../../database/database.service.js'
 import { type Prisma, SessionRevokeReason, UserStatus } from '../../generated/prisma/client.js'
 import type {
@@ -43,6 +45,7 @@ export class SessionService {
 		private readonly db: DatabaseService,
 		private readonly clock: Clock,
 		private readonly logger: LoggerService,
+		private readonly audit: AuditLogService,
 	) {}
 
 	/**
@@ -159,15 +162,29 @@ export class SessionService {
 	async logout(refreshToken: string): Promise<void> {
 		const now = this.clock.now()
 		const hash = this.tokens.hashRefreshToken(refreshToken)
-		const ended = await this.db.session.updateMany({
-			where: {
-				OR: [{ refreshTokenHash: hash }, { previousRefreshTokenHash: hash }],
-				revokedAt: null,
-			},
-			data: { revokedAt: now, revokedReason: SessionRevokeReason.LOGOUT },
+		const entries: AuditEntry[] = []
+		// One row per session that was really ended (spec 0007 child 0001 AC-8). A token that ends nothing writes nothing.
+		const ended = await this.db.$transaction(async tx => {
+			entries.length = 0
+
+			const rows = await tx.session.updateManyAndReturn({
+				where: {
+					OR: [{ refreshTokenHash: hash }, { previousRefreshTokenHash: hash }],
+					revokedAt: null,
+				},
+				data: { revokedAt: now, revokedReason: SessionRevokeReason.LOGOUT },
+				select: { id: true, userId: true },
+			})
+
+			for (const row of rows) entries.push(this.signOutEntry(row.id, row.userId, 'logout'))
+
+			await this.audit.recordInTransaction(tx, entries)
+
+			return rows
 		})
 
-		this.outcome(ended.count > 0 ? 'logout_ok' : 'logout_nothing_to_end')
+		this.audit.announce(entries)
+		this.outcome(ended.length > 0 ? 'logout_ok' : 'logout_nothing_to_end')
 	}
 
 	// Step 4: the token is not the current one. Inside the grace window it is a parallel or retried refresh and
@@ -205,10 +222,23 @@ export class SessionService {
 		}
 
 		// Only this session ends. The user's other sessions stay: one stolen cookie must not sign out every device.
-		await this.db.session.updateMany({
-			where: { id: session.id, previousRefreshTokenHash: hash, revokedAt: null },
-			data: { revokedAt: now, revokedReason: SessionRevokeReason.REUSE_DETECTED },
+		const entries: AuditEntry[] = []
+
+		await this.db.$transaction(async tx => {
+			entries.length = 0
+
+			const ended = await tx.session.updateMany({
+				where: { id: session.id, previousRefreshTokenHash: hash, revokedAt: null },
+				data: { revokedAt: now, revokedReason: SessionRevokeReason.REUSE_DETECTED },
+			})
+
+			// The strongest signal that a token was stolen: it is on record (spec 0007 child 0001 AC-9).
+			if (ended.count > 0)
+				entries.push(this.signOutEntry(session.id, session.userId, 'reuse_detected'))
+
+			await this.audit.recordInTransaction(tx, entries)
 		})
+		this.audit.announce(entries)
 		this.logger.warn('Auth outcome', CONTEXT, {
 			outcome: 'refresh_reuse_detected',
 			userId: session.userId,
@@ -245,5 +275,16 @@ export class SessionService {
 
 	private outcome(outcome: string, userId?: string) {
 		this.logger.info('Auth outcome', CONTEXT, { outcome, userId })
+	}
+
+	// A session that ended: the session is the entity, the user the actor.
+	private signOutEntry(sessionId: string, userId: string, reason: string): AuditEntry {
+		return {
+			action: 'SIGN_OUT',
+			entity: 'session',
+			entityId: sessionId,
+			newData: { userId, reason },
+			actor: `user:${userId}`,
+		}
 	}
 }

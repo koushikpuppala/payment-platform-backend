@@ -4,6 +4,7 @@ import type { LoggerService } from '../../common/logger/logger.service.js'
 import type { Configuration } from '../../config/configuration.js'
 import type { DatabaseService } from '../../database/database.service.js'
 import type { Prisma } from '../../generated/prisma/client.js'
+import type { AuditLogService } from '../auditLog/auditLog.service.js'
 import { SessionService } from './session.service.js'
 
 const DAY = 86_400_000
@@ -26,6 +27,7 @@ const service = (config: Partial<Configuration> = {}) =>
 		{} as DatabaseService,
 		{ now: () => NOW } as unknown as Clock,
 		{ info: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+		{ recordInTransaction: vi.fn(), announce: vi.fn() } as unknown as AuditLogService,
 	)
 
 const clientFor = () => {

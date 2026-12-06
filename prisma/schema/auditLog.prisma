@@ -28,4 +28,12 @@ enum AuditAction {
   CREATE @map("create")
   UPDATE @map("update")
   DELETE @map("delete")
+  SIGN_IN @map("sign_in")
+  SIGN_OUT @map("sign_out")
+  SIGN_OUT_ALL @map("sign_out_all")
+  PASSWORD_CHANGE @map("password_change")
+  PASSWORD_RESET @map("password_reset")
+  EMAIL_VERIFY @map("email_verify")
+  ACCOUNT_LOCK @map("account_lock")
+  USER_STATUS_CHANGE @map("user_status_change")
 }
