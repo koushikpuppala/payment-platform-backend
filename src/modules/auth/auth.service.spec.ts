@@ -266,7 +266,12 @@ describe('AuthService.login', () => {
 
 // covers: spec 0005 AC-11
 describe('AuthService.me', () => {
-	const auth: AuthContext = { userId: 'user-1', role: 'customer', sessionId: 'session-1' }
+	const auth: AuthContext = {
+		userId: 'user-1',
+		role: 'customer',
+		sessionId: 'session-1',
+		permissions: [],
+	}
 
 	it('answers the id, email, role and the customer name', async () => {
 		const { service } = build()

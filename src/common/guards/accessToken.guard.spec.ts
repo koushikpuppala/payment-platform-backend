@@ -24,7 +24,7 @@ const session = (change: object = {}) => ({
 	userId: 'user-1',
 	revokedAt: null,
 	expiresAt: new Date(NOW.getTime() + 60_000),
-	user: { status: 'ACTIVE', role: { name: 'customer' } },
+	user: { status: 'ACTIVE', role: { name: 'customer', rolePermissions: [] } },
 	...change,
 })
 
@@ -136,7 +136,10 @@ describe('AccessTokenGuard', () => {
 			['a revoked session', session({ revokedAt: new Date(NOW.getTime() - 1) })],
 			['a session that expires at this very moment', session({ expiresAt: NOW })],
 			['a session past its idle expiry', session({ expiresAt: new Date(NOW.getTime() - 1000) })],
-			['a suspended user', session({ user: { status: 'SUSPENDED', role: { name: 'customer' } } })],
+			[
+				'a suspended user',
+				session({ user: { status: 'SUSPENDED', role: { name: 'customer', rolePermissions: [] } } }),
+			],
 		])('refuses %s', async (_label, found) => {
 			const { guard } = build({ session: found })
 			const error = await refusal(guard.canActivate(contextWith('Bearer x').context))
@@ -157,7 +160,11 @@ describe('AccessTokenGuard', () => {
 				build({ session: session({ userId: 'other' }) }),
 				build({ session: session({ revokedAt: NOW }) }),
 				build({ session: session({ expiresAt: NOW }) }),
-				build({ session: session({ user: { status: 'SUSPENDED', role: { name: 'customer' } } }) }),
+				build({
+					session: session({
+						user: { status: 'SUSPENDED', role: { name: 'customer', rolePermissions: [] } },
+					}),
+				}),
 			]
 			const answers = await Promise.all(
 				reasons.map(({ guard }) => refusal(guard.canActivate(contextWith('Bearer x').context))),
@@ -172,13 +179,42 @@ describe('AccessTokenGuard', () => {
 	describe('what a passing request carries', () => {
 		it('puts the user id, the role from the database and the session id on the request', async () => {
 			const { guard } = build({
-				session: session({ user: { status: 'ACTIVE', role: { name: 'staff' } } }),
+				session: session({
+					user: { status: 'ACTIVE', role: { name: 'staff', rolePermissions: [] } },
+				}),
 			})
 			const { context, request } = contextWith('Bearer x')
 
 			await guard.canActivate(context)
 
-			expect(request.auth).toEqual({ userId: 'user-1', role: 'staff', sessionId: 'session-1' })
+			expect(request.auth).toEqual({
+				userId: 'user-1',
+				role: 'staff',
+				sessionId: 'session-1',
+				permissions: [],
+			})
+		})
+
+		it("carries the role's permission keys from the same query, never from the token (spec 0006 child 0004 AC-2)", async () => {
+			const { guard } = build({
+				session: session({
+					user: {
+						status: 'ACTIVE',
+						role: {
+							name: 'staff',
+							rolePermissions: [
+								{ permission: { key: 'invoices.read' } },
+								{ permission: { key: 'payments.reconcile' } },
+							],
+						},
+					},
+				}),
+			})
+			const { context, request } = contextWith('Bearer x')
+
+			await guard.canActivate(context)
+
+			expect(request.auth).toMatchObject({ permissions: ['invoices.read', 'payments.reconcile'] })
 		})
 
 		it('makes the signed in user the actor of the audit log', async () => {
@@ -203,7 +239,7 @@ describe('AccessTokenGuard', () => {
 		const withRoles = (roles: string[] | undefined, role: string) =>
 			build({
 				metadata: roles ? { [REQUIRED_ROLES_KEY]: roles } : {},
-				session: session({ user: { status: 'ACTIVE', role: { name: role } } }),
+				session: session({ user: { status: 'ACTIVE', role: { name: role, rolePermissions: [] } } }),
 			})
 
 		it.each([

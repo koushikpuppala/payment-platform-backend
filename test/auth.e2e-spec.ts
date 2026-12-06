@@ -483,8 +483,14 @@ describe('Sign in: register, login and me (e2e)', () => {
 
 	// covers: spec 0005 AC-1 (one transaction: nothing is created when part of it cannot be)
 	describe('register when the customer role is missing', () => {
-		it('answers a plain 500 that hides the cause, and creates no user, customer or session', async () => {
+		// The role's grants go first: a role that has permissions cannot be deleted (Restrict).
+		const removeCustomerRole = async () => {
+			await db.rolePermission.deleteMany({ where: { role: { name: 'customer' } } })
 			await db.role.delete({ where: { name: 'customer' } })
+		}
+
+		it('answers a plain 500 that hides the cause, and creates no user, customer or session', async () => {
+			await removeCustomerRole()
 
 			const answer = await register({
 				name: 'Asha',
@@ -501,7 +507,7 @@ describe('Sign in: register, login and me (e2e)', () => {
 		})
 
 		it('works again as soon as the reference data is back', async () => {
-			await db.role.delete({ where: { name: 'customer' } })
+			await removeCustomerRole()
 			await register({ name: 'Asha', email: 'asha@example.com', password: PASSWORD }).expect(500)
 			await resetDatabase(db)
 

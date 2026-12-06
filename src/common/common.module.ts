@@ -1,4 +1,6 @@
 import { Global, Module } from '@nestjs/common'
+import { AccessScopeService } from './auth/accessScope.service.js'
+import { PermissionGuard } from './guards/permission.guard.js'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core'
 import { type ThrottlerOptions, ThrottlerModule } from '@nestjs/throttler'
 import type { Request } from 'express'
@@ -96,6 +98,7 @@ const authThrottler = (
 	],
 	providers: [
 		PaginationService,
+		AccessScopeService,
 		{ provide: APP_FILTER, useClass: GlobalExceptionFilter },
 		// The rate limit runs before the API key check, so guessing keys is slowed down too.
 		{ provide: APP_GUARD, useClass: AppThrottlerGuard },
@@ -103,10 +106,12 @@ const authThrottler = (
 		// Then the signed in user: the order is rate limit, service key, access token. It must stay right after
 		// ApiKeyGuard, because `@AllowAnonymous()` routes still need the key (spec 0005 AC-7).
 		{ provide: APP_GUARD, useClass: AccessTokenGuard },
+		// Then the permission the route asks for. It fails closed for a route that states none (spec 0006 child 0004).
+		{ provide: APP_GUARD, useClass: PermissionGuard },
 		// Interceptors run in the order listed on the way in, and in reverse on the way out.
 		{ provide: APP_INTERCEPTOR, useClass: LoggerInterceptor },
 		{ provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
 	],
-	exports: [PaginationService, StorageModule],
+	exports: [PaginationService, AccessScopeService, StorageModule],
 })
 export class CommonModule {}

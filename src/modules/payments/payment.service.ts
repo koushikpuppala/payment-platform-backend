@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
+import { AccessScopeService } from '../../common/auth/accessScope.service.js'
 import { Clock } from '../../common/clock/clock.js'
 import { AppException } from '../../common/errors/appException.js'
 import { Configuration } from '../../config/configuration.js'
@@ -48,23 +49,21 @@ export class PaymentService {
 		private readonly clock: Clock,
 		private readonly config: Configuration,
 		private readonly gateways: GatewayRegistry,
+		private readonly scope: AccessScopeService,
 	) {}
 
 	/**
-	 * One of the caller's own payments, with its invoice and newest attempt (spec 0006 child 0003, AC-10).
-	 * Another customer's payment answers exactly like a missing one. Never cached: a payment status is read fresh.
+	 * One payment the caller may see, with its invoice and newest attempt (spec 0006 child 0003 AC-10, child 0004).
+	 * A payment outside the caller's scope answers exactly like a missing one. Never cached: a payment status is read fresh.
 	 */
 	async get(auth: AuthContext, id: string): Promise<PaymentStatusDto> {
-		const customerId = await this.customerIdOf(auth)
-		const payment = customerId
-			? await this.db.payment.findFirst({
-					where: { id, customerId },
-					include: {
-						invoice: true,
-						attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 },
-					},
-				})
-			: null
+		const payment = await this.db.payment.findFirst({
+			where: { id, ...(await this.scope.paymentWhere(auth)) },
+			include: {
+				invoice: true,
+				attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 },
+			},
+		})
 
 		if (!payment) throw new AppException('NOT_FOUND', 'Payment not found.')
 

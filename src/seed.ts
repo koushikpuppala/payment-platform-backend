@@ -1,10 +1,9 @@
-// Puts the reference rows in place: the three roles, and one gateway config and health row per gateway.
+// Puts the reference rows in place: the three roles, the permission keys and grants, and one gateway config and health row per gateway.
 // Run it with `pnpm db:seed` (it needs `nest build` first, which the script does). Compiled code on purpose: `tsx` is
 // not in the production image (spec 0001, rule 22). Safe to run any number of times: a row that exists is left as it is.
 //
 // Register cannot work without the `customer` role, so run this once on every new database (local, staging, production).
 // SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD add the first admin, SEED_DEMO_DATA adds demo data (never in production).
-// The permission list is added to this script by row 10.
 import './loadEnv.js'
 import { Configuration } from './config/configuration.js'
 import { DatabaseService } from './database/database.service.js'

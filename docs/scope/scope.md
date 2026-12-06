@@ -169,10 +169,10 @@ Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0003-webho
 The three roles, granular permission ids, permission guards and resource level checks, seeded role permissions. Backend, with role aware navigation in the frontend.
 **Done when:** a customer cannot read another customer's invoice or payment, staff cannot change gateway routing, an admin can, unauthorized calls are rejected, and each is tested.
 - [x] Design it (spec): `/architect roles, permissions and ownership checks`
-- [ ] Build it: `/develop roles, permissions and ownership checks`
-  - [ ] Permission seed, `@RequirePermission`, `PermissionGuard`, `permissions` on `AuthContext` (AC-1, AC-2)
-  - [ ] Scope service, replace the stand ins, gateways read route, fail closed scan (AC-3 to AC-6, AC-8)
-  - [ ] Frontend role aware pages and shells (AC-7)
+- [x] Build it: `/develop roles, permissions and ownership checks`
+  - [x] Permission seed, `@RequirePermission`, `PermissionGuard`, `permissions` on `AuthContext` (AC-1, AC-2)
+  - [x] Scope service, replace the stand ins, gateways read route, fail closed scan (AC-3 to AC-6, AC-8)
+  - [x] Frontend role aware pages and shells (AC-7)
 - [ ] Verify it: `/check verify roles, permissions and ownership checks`
 - [ ] Test it: `/test roles, permissions and ownership checks`
 - [ ] Review it (fresh model): `/check review roles, permissions and ownership checks`

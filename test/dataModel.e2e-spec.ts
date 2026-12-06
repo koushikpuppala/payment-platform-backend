@@ -1443,6 +1443,9 @@ describe('seedReferenceData on a database that already has data (AC-10)', () => 
 	it('adds back only what is missing and leaves the rows that exist as they were', async () => {
 		const kept = await run(`SELECT id::text, name FROM roles WHERE name <> 'staff' ORDER BY name`)
 
+		await run(
+			`DELETE FROM role_permissions WHERE role_id IN (SELECT id FROM roles WHERE name = 'staff')`,
+		)
 		await run(`DELETE FROM roles WHERE name = 'staff'`)
 		await run(`DELETE FROM gateway_health WHERE gateway = 'razorpay'`)
 		await seedReferenceData(db)

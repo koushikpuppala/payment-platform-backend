@@ -16,12 +16,15 @@ import { SkipThrottle } from '@nestjs/throttler'
 import type { Request } from 'express'
 import { IdempotencyKey } from '../../src/common/decorators/idempotencyKey.decorator.js'
 import { IdempotentRoute } from '../../src/common/decorators/idempotentRoute.decorator.js'
+import { AnySignedInUser } from '../../src/common/decorators/anySignedInUser.decorator.js'
 import { Public } from '../../src/common/decorators/public.decorator.js'
 import { ProbeDto, ProbeQueryDto } from './probe.dto.js'
 import { ProbeService } from './probe.service.js'
 
 /** Test only. Routes under /api/v1/probe: one protected read, audited writes, and a webhook shaped route. */
+// Every probe route needs a signed in user, whatever the role (the routes marked @Public() below stay open).
 @Controller('probe')
+@AnySignedInUser()
 export class ProbeController {
 	constructor(private readonly probes: ProbeService) {}
 

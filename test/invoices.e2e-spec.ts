@@ -214,20 +214,27 @@ describe('Invoices (e2e)', () => {
 		})
 	})
 
-	describe('who may call (AC-4)', () => {
-		it('answers 403 to staff and admin and 401 without a token', async () => {
-			const staff = await createSession(app, { role: 'staff' })
-			const admin = await createSession(app, { role: 'admin' })
+	describe('who may call (AC-4, spec 0006 child 0004 AC-4, AC-5)', () => {
+		it('answers 401 without a token', async () => {
 			const row = await makeInvoice(ashaCustomerId, 'INV-S', { issuedAt: '2026-11-01T00:00:00Z' })
-
-			for (const session of [staff, admin]) {
-				await withBearer(app, session.accessToken).get('/api/v1/invoices').expect(403)
-				await withBearer(app, session.accessToken).get(`/api/v1/invoices/${row.id}`).expect(403)
-			}
 
 			await request(app.getHttpServer()).get('/api/v1/invoices').expect(401)
 			await request(app.getHttpServer()).get(`/api/v1/invoices/${row.id}`).expect(401)
 			await withBearer(app, 'not-a-token').get('/api/v1/invoices').expect(401)
+		})
+
+		it('shows an admin every invoice, and a staff user with no branch none', async () => {
+			const staff = await createSession(app, { role: 'staff' })
+			const admin = await createSession(app, { role: 'admin' })
+			const row = await makeInvoice(ashaCustomerId, 'INV-S', { issuedAt: '2026-11-01T00:00:00Z' })
+
+			const all = await withBearer(app, admin.accessToken).get('/api/v1/invoices').expect(200)
+			const none = await withBearer(app, staff.accessToken).get('/api/v1/invoices').expect(200)
+
+			expect(all.body.result.map((invoice: { id: string }) => invoice.id)).toEqual([row.id])
+			expect(none.body.result).toEqual([])
+			await withBearer(app, admin.accessToken).get(`/api/v1/invoices/${row.id}`).expect(200)
+			await withBearer(app, staff.accessToken).get(`/api/v1/invoices/${row.id}`).expect(404)
 		})
 	})
 })
