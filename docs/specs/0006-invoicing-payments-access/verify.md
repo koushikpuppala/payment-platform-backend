@@ -23,3 +23,26 @@ _Steps derived from the spec 0006 acceptance criteria, one section per child (on
 
 ### Acceptance-criteria coverage
 - AC-1 covered by the list, sort and filter steps and the 400 step · AC-2 detail, not found and USD steps · AC-3 paid and open outstanding steps · AC-4 role step · AC-5 seed twice and production steps · AC-6 openapi step · AC-7 list, empty, retry steps · AC-8 not found step · AC-9 admin seed step
+
+## Child 0002 · pay an invoice through Stripe (row 8)
+
+### UI / manual
+- [ ] Sign in as `asha@example.test` (demo seed), open the open invoice INV-2026-0001 → a "Pay now" button shows; open the paid invoice → no button → AC-8
+- [ ] With `STRIPE_SECRET_KEY` set to a Stripe test key, press "Pay now" → the browser goes to a `checkout.stripe.com` page showing `Invoice INV-2026-0001` and the outstanding amount in rupees → AC-1, AC-5, AC-8
+- [ ] Go back and press "Pay now" again on the same page → the same Stripe page opens and the database still has one payment and one attempt → AC-3
+- [ ] Reload the invoice page and press "Pay now" (a new key) → the same live payment and page come back → AC-4
+- [ ] Switch JavaScript off and press "Pay now" → the form still posts and redirects → AC-8
+- [ ] Vary the currency: pay the USD invoice (Ben) → Stripe shows dollars → AC-5 (value sourcing: currency)
+- [ ] Remove the Stripe key and restart, press "Pay now" → an inline "not available" message and no payment row → AC-7
+
+### Commands
+- [ ] `POST /api/v1/payments` with a customer bearer, `{ "invoiceId": "<open invoice>" }` and `Idempotency-Key: verify-0001` → 201 with `paymentId`, `status PENDING`, `amount`, `checkoutUrl` → AC-1
+- [ ] Repeat it with the same key → 201 with the same body; with the same key and another invoice → 422 `IDEMPOTENCY_KEY_REUSED`; with no key → 400; with key `short` → 400 → AC-3
+- [ ] Send `{ "invoiceId": "...", "amount": 1 }` → 400 (no amount is ever accepted) → AC-2
+- [ ] Use Ben's token on Asha's invoice id → 404; a staff token → 403; a paid invoice → 409 `INVOICE_NOT_PAYABLE` → AC-2, AC-6
+- [ ] Set `GATEWAY_TIMEOUT_MS=1` and call it → 504 `GATEWAY_TIMEOUT`, the attempt is `failed` with `timeout`, the payment is `failed`; a new key then adds attempt 2 → AC-4, AC-7
+- [ ] `select * from audit_logs where entity in ('payment','payment_attempt')` → one row per created payment and attempt, no key or secret in `new_data` → AC-3 (cross child)
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm test`, `pnpm build` in the frontend → green → AC-1 to AC-9
+
+### Acceptance-criteria coverage
+- AC-1 covered by the 201 steps · AC-2 no amount, not payable steps · AC-3 same key, reuse and key steps · AC-4 new key, failed then retry steps · AC-5 Stripe page and currency steps · AC-6 other customer and staff steps · AC-7 timeout and no key steps · AC-8 button, no JavaScript steps · AC-9 covered by the unit and API tests (no test calls Stripe)

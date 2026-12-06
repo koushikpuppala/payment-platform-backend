@@ -139,10 +139,10 @@ Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0001-custo
 The thinnest real payment thread. The customer starts a payment for an invoice, the backend creates one payment and one Stripe attempt through the common gateway interface, and the frontend shows checkout and a processing state. Idempotency key on creation. Status comes only from the backend, never from the redirect. Backend and frontend.
 **Done when:** a customer can pay an invoice in Stripe test mode, a repeated request with the same idempotency key returns the same payment, the attempt keeps gateway, provider reference, amount, currency, status and timestamps, and a gateway timeout is handled and tested.
 - [x] Design it (spec): `/architect pay an invoice through Stripe`
-- [ ] Build it: `/develop pay an invoice through Stripe`
-  - [ ] Gateway seam: adapter interface, timeout helper, fake adapter, in transaction audit call (AC-7, AC-9)
-  - [ ] Stripe adapter and `POST /payments` with idempotency, retry and stuck attempt handling (AC-1 to AC-7)
-  - [ ] Frontend Pay button and server action (AC-8)
+- [x] Build it: `/develop pay an invoice through Stripe`
+  - [x] Gateway seam: adapter interface, timeout helper, fake adapter, in transaction audit call (AC-7, AC-9)
+  - [x] Stripe adapter and `POST /payments` with idempotency, retry and stuck attempt handling (AC-1 to AC-7)
+  - [x] Frontend Pay button and server action (AC-8)
 - [ ] Verify it: `/check verify pay an invoice through Stripe`
 - [ ] Test it: `/test pay an invoice through Stripe`
 - [ ] Review it (fresh model): `/check review pay an invoice through Stripe`

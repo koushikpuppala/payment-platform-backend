@@ -1,0 +1,60 @@
+import Stripe from 'stripe'
+import { Gateway } from '../../../../generated/prisma/client.js'
+import type {
+	CheckoutSession,
+	CreateCheckoutInput,
+	GatewayAdapter,
+} from '../../../../types/gateway.js'
+import { GatewayFailure } from '../../gatewayFailure.js'
+
+/**
+ * Stripe Checkout Sessions on Stripe's hosted page (spec 0006 child 0002, AC-5). This folder is the only
+ * place the `stripe` SDK may be imported (Biome `noRestrictedImports`). The secret key stays in memory here.
+ */
+export class StripeAdapter implements GatewayAdapter {
+	readonly gateway = Gateway.STRIPE
+	private readonly client: Stripe
+
+	constructor(secretKey: string, timeoutMs: number) {
+		// The SDK retries on its own by default. We want one attempt, so a retry cannot hide inside the time
+		// limit. The SDK's own timeout sits just after ours: `callProvider` is the hard limit, this frees the socket.
+		this.client = new Stripe(secretKey, { maxNetworkRetries: 0, timeout: timeoutMs + 1000 })
+	}
+
+	async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
+		const session = await this.client.checkout.sessions.create(
+			{
+				mode: 'payment',
+				client_reference_id: input.attemptId,
+				line_items: [
+					{
+						quantity: 1,
+						price_data: {
+							currency: input.currency.toLowerCase(),
+							unit_amount: Number(input.amountMinor),
+							product_data: { name: `Invoice ${input.invoiceNumber}` },
+						},
+					},
+				],
+				metadata: {
+					payment_id: input.paymentId,
+					attempt_id: input.attemptId,
+					invoice_id: input.invoiceId,
+				},
+				expires_at: input.expiresAtSeconds,
+				success_url: input.successUrl,
+				cancel_url: input.cancelUrl,
+			},
+			{ idempotencyKey: input.attemptId },
+		)
+
+		if (!session.url)
+			throw new GatewayFailure('provider_error', 'The payment provider returned no checkout page.')
+
+		return {
+			providerReference: session.id,
+			checkoutUrl: session.url,
+			expiresAt: new Date(session.expires_at * 1000).toISOString(),
+		}
+	}
+}
