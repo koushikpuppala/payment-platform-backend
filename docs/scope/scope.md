@@ -28,10 +28,10 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 9 | Verified webhook to invoice allocation | Slice 1 | in-progress |
 | 10 | Roles, permissions and ownership checks | Slice 2 | in-progress |
 | 11 | Branches and staff provisioning | Slice 2 | in-progress |
-| 12 | Account recovery and session security | Slice 2 | planned |
-| 13 | Audit trail for security and payment events | Slice 2 | planned |
-| 14 | Staff payment search and failure review | Slice 2 | planned |
-| 15 | Razorpay gateway | Slice 3 | planned |
+| 12 | Account recovery and session security | Slice 2 | in-progress |
+| 13 | Audit trail for security and payment events | Slice 2 | in-progress |
+| 14 | Staff payment search and failure review | Slice 2 | in-progress |
+| 15 | Razorpay gateway | Slice 3 | in-progress |
 | 16 | Cashfree gateway | Slice 3 | planned |
 | 17 | Gateway configuration and weighted routing | Slice 3 | planned |
 | 18 | Background processing and outbox | Slice 4 | planned |
@@ -193,27 +193,61 @@ Branches, staff to branch assignment, and staff and admin accounts created only 
 - [ ] Document it: `/document branches and staff provisioning`
 Spec [0006](../specs/0006-invoicing-payments-access/index.md), child [0005-branches-staff-provisioning](../specs/0006-invoicing-payments-access/0005-branches-staff-provisioning.md) · code in `src/modules/branches/`, `src/modules/users/` (backend)
 
-### 12. Account recovery and session security · GA
+### 12. Account recovery and session security · in-progress · GA
 Email verification, forgot and reset password, change password, session revocation, sign out from all devices, account status, login attempt protection and auth rate limits. Basic forms in the frontend. Backend and frontend.
 **Done when:** verification and reset links work once and expire, a reset revokes sessions, repeated bad logins are limited, sign out everywhere ends all sessions, and each flow is tested.
-- [ ] Build it: `/develop account recovery and session security`
+- [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
+- [ ] Build it: `/develop account recovery and session security` (build after row 13, which adds the audit actions it writes)
+  - [ ] Mail service, one time token service, verify email and resend, `emailVerified` (AC-1 to AC-3, AC-13)
+  - [ ] Forgot and reset password, change password, sign out everywhere (AC-4 to AC-7)
+  - [ ] Login lockout, suspend and reactivate, auth rate limits (AC-8 to AC-10)
+  - [ ] Frontend auth pages, `/account` and the verify notice (AC-11)
+- [ ] Verify it: `/check verify account recovery and session security`
+- [ ] Test it: `/test account recovery and session security`
+- [ ] Review it (fresh model): `/check review account recovery and session security`
+- [ ] Document it: `/document account recovery and session security`
+Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0002-account-recovery-session-security](../specs/0007-account-audit-search-razorpay/0002-account-recovery-session-security.md) · code in `src/modules/auth/`, `src/modules/mail/` (backend), `src/app/(auth)/`, `src/app/(customer)/account/` (frontend)
 
-### 13. Audit trail for security and payment events · needs a decision · GA
+### 13. Audit trail for security and payment events · in-progress · GA
 Extend the template audit log to record sign in, sign out, reset, role and gateway changes and every payment state change, and add an audit read endpoint behind `audit.read`. The template today records only create, update and delete and forbids any other write path, so this needs a decision. Backend.
 **Done when:** security events and payment status changes each write an audit row in the same transaction where applicable, only holders of `audit.read` can read them, and no secrets are logged.
-- [ ] Design it (spec): `/architect audit trail for security and payment events`
+- [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
+- [ ] Build it: `/develop audit trail for security and payment events` (build first in this slice)
+  - [ ] Migration for the event actions, actor override, redaction (AC-1 to AC-3)
+  - [ ] Register, sign in, sign out and reuse detection rows (AC-4, AC-8, AC-9)
+  - [ ] Close the two missing payment audit rows, the actor filter, tests and leak scan (AC-5 to AC-7)
+- [ ] Verify it: `/check verify audit trail for security and payment events`
+- [ ] Test it: `/test audit trail for security and payment events`
+- [ ] Review it (fresh model): `/check review audit trail for security and payment events`
+- [ ] Document it: `/document audit trail for security and payment events`
+Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0001-audit-trail](../specs/0007-account-audit-search-razorpay/0001-audit-trail.md) · code in `src/modules/auditLog/`, `src/modules/auth/`, `src/modules/payments/` (backend)
 
-### 14. Staff payment search and failure review
+### 14. Staff payment search and failure review · in-progress
 Staff search payments in their branches, open payment details and review failures. Thin screens. Backend and frontend.
 **Done when:** staff find payments by customer, invoice, status or provider reference within their branches only, open details with attempts, and see failed attempts; out of branch ids return not found.
+- [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
 - [ ] Build it: `/develop staff payment search and failure review`
+  - [ ] Payment list with filters and the review route (AC-1 to AC-6)
+  - [ ] API tests and OpenAPI (AC-1 to AC-6, AC-8)
+  - [ ] Frontend `/staff/payments` list and `/staff/payments/[id]` review (AC-7)
+- [ ] Verify it: `/check verify staff payment search and failure review`
+- [ ] Test it: `/test staff payment search and failure review`
+Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0003-staff-payment-search](../specs/0007-account-audit-search-razorpay/0003-staff-payment-search.md) · code in `src/modules/payments/` (backend), `src/app/(staff)/staff/payments/` (frontend)
 
 ## Slice 3: More gateways and routing
 
-### 15. Razorpay gateway
+### 15. Razorpay gateway · in-progress
 Razorpay adapter behind the common interface: create, status, verify, refund, webhook signature and transaction details. Backend, with the Razorpay checkout in the frontend.
 **Done when:** an invoice can be paid in Razorpay test mode, its webhook is signature verified and deduplicated, and adapter tests use mocked responses.
+- [x] Design it (spec): `/architect scope rows 12 to 15 as one batch`
 - [ ] Build it: `/develop Razorpay gateway`
+  - [ ] Gateway neutral payment creation and webhook route, `chooseGateway`, header based `verifyWebhook` (AC-5, AC-7, AC-8)
+  - [ ] Razorpay adapter: Payment Link create with lookup first (AC-1 to AC-4)
+  - [ ] Razorpay webhook, tests and OpenAPI (AC-6)
+  - [ ] Frontend checkout address allow list (AC-9)
+- [ ] Verify it: `/check verify Razorpay gateway`
+- [ ] Test it: `/test Razorpay gateway`
+Spec [0007](../specs/0007-account-audit-search-razorpay/index.md), child [0004-razorpay-gateway](../specs/0007-account-audit-search-razorpay/0004-razorpay-gateway.md) · code in `src/modules/gateways/adapters/razorpay/`, `src/modules/webhooks/` (backend), `src/constants/payments.ts` (frontend)
 
 ### 16. Cashfree gateway
 Cashfree adapter behind the same interface, same coverage as Razorpay. Backend, with the Cashfree checkout in the frontend.
