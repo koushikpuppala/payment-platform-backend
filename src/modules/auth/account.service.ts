@@ -170,7 +170,7 @@ export class AccountService {
 
 		// A locked account takes no more guesses, from a stolen session or anyone else.
 		if (this.locks.isLocked(user.lockedUntil, now))
-			throw new AppException('CURRENT_PASSWORD_WRONG', 'The current password is not right.')
+			throw new AppException('RATE_LIMITED', 'Too many attempts. Please try again later.')
 
 		if (!(await this.passwords.verify(user.passwordHash, dto.currentPassword))) {
 			// A stolen session is otherwise a free guessing oracle for the real password.
