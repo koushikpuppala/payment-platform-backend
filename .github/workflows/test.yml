@@ -172,7 +172,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" dir /repo --redact --no-banner -v --exit-code 1
+          docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" dir /repo --redact --no-banner --exit-code 1
           if [ -n "$BASE_SHA" ]; then
             docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --no-banner --exit-code 1 \
               --log-opts="$BASE_SHA..$HEAD_SHA"
