@@ -26,6 +26,8 @@ export type AuthUser = {
 	email: string
 	role: string
 	name: string | null
+	/** True once the address was verified from the mailed link (spec 0007 child 0002). */
+	emailVerified: boolean
 }
 
 /** Who is making a signed in request: set on `req.auth` by `AccessTokenGuard`. The role comes from the database. */
@@ -78,6 +80,7 @@ export type UserWithRole = {
 	email: string
 	role: { name: string }
 	customer: { name: string } | null
+	emailVerifiedAt: Date | null
 }
 
 /** A session as far as signing its tokens needs it. `refreshToken` is null when no new one is handed out. */
@@ -107,3 +110,15 @@ export type RefreshResult = {
 export type ScopeFilter =
 	| { customerId?: string; branchId?: { in: string[] } }
 	| { id: { in: string[] } }
+
+/** What counting a wrong password did: nothing (the account was already locked), counted, or counted and locked. */
+export type LockResult = {
+	counted: boolean
+	locked: boolean
+}
+
+/** What the lock statement returns for the user it counted: the new count, and the lock when this very statement set it. */
+export type LockRow = {
+	attempts: number
+	locked_until: Date | null
+}

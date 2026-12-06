@@ -23,6 +23,13 @@ export class AuthUserDto {
 		description: 'The customer name, or null for staff and admin, who have no customer record.',
 	})
 	name!: string | null
+
+	@ApiProperty({
+		example: false,
+		description:
+			'True once the email address was verified. An unverified user can still sign in and pay.',
+	})
+	emailVerified!: boolean
 }
 
 /** The session tokens (the `SessionTokens` schema). Both lifetimes are counted on the backend. */

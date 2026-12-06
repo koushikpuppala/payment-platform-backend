@@ -43,6 +43,20 @@ export class Configuration {
 	readonly stripeSecretKey = this.optional('STRIPE_SECRET_KEY')
 	readonly stripeWebhookSecret = this.optional('STRIPE_WEBHOOK_SECRET')
 
+	// Mail (spec 0007 child 0002). Mailpit takes SMTP on 1025 locally. The links in a mail are built from APP_BASE_URL.
+	readonly smtpHost = this.get('SMTP_HOST', 'localhost')
+	readonly smtpPort = this.positiveInteger('SMTP_PORT', 1025)
+	readonly smtpSecure = this.boolean('SMTP_SECURE', false)
+	readonly smtpUser = this.optional('SMTP_USER')
+	readonly smtpPassword = this.optional('SMTP_PASSWORD')
+	readonly mailFrom = this.get('MAIL_FROM', 'Payments <no-reply@payments.local>')
+
+	// Account recovery (spec 0007 child 0002): how long a mailed link lives, and when repeated bad sign ins lock an account.
+	readonly verifyTokenTtlHours = this.positiveInteger('VERIFY_TOKEN_TTL_HOURS', 24)
+	readonly resetTokenTtlMinutes = this.positiveInteger('RESET_TOKEN_TTL_MINUTES', 30)
+	readonly loginLockThreshold = this.positiveInteger('LOGIN_LOCK_THRESHOLD', 5)
+	readonly loginLockMinutes = this.positiveInteger('LOGIN_LOCK_MINUTES', 15)
+
 	// Logging: always on. LOG_TO_FILE only decides whether it also writes rotating files.
 	readonly logLevel = this.logLevelFrom(process.env.LOG_LEVEL)
 	readonly logDir = this.get('LOG_DIR', 'logs')

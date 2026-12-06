@@ -92,6 +92,16 @@ const authThrottler = (
 							bodyEmail(context.switchToHttp().getRequest<Request>()) === undefined,
 					}),
 					authThrottler('refresh', config),
+					// Account recovery limits (spec 0007 child 0002 AC-10).
+					authThrottler('forgotIp', config),
+					authThrottler('forgotEmail', config, {
+						getTracker: request => bodyEmail(request as Request) ?? '',
+						skipIf: context =>
+							bodyEmail(context.switchToHttp().getRequest<Request>()) === undefined,
+					}),
+					authThrottler('resetIp', config),
+					authThrottler('verifyIp', config),
+					authThrottler('changePasswordIp', config),
 				],
 			}),
 		}),

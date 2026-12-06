@@ -118,6 +118,9 @@ describe('API contract (e2e)', () => {
 				'/api/v1/auth/login',
 				'/api/v1/auth/refresh',
 				'/api/v1/auth/logout',
+				'/api/v1/auth/verify-email',
+				'/api/v1/auth/forgot-password',
+				'/api/v1/auth/reset-password',
 			])
 			const seen = { protectedOps: 0, anonymousOps: 0, publicOps: 0 }
 

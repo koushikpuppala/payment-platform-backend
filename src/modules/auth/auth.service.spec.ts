@@ -1,5 +1,9 @@
 import type { Clock } from '../../common/clock/clock.js'
 import { AppException } from '../../common/errors/appException.js'
+import type { Configuration } from '../../config/configuration.js'
+import type { MailService } from '../mail/mail.service.js'
+import type { LoginLockService } from './loginLock.service.js'
+import type { TokenLinkService } from './tokenLink.service.js'
 import type { AuditLogService } from '../auditLog/auditLog.service.js'
 import type { LoggerService } from '../../common/logger/logger.service.js'
 import type { DatabaseService } from '../../database/database.service.js'
@@ -24,7 +28,9 @@ const userRow = (change: object = {}) => ({
 	passwordHash: '$argon2id$stored',
 	status: 'ACTIVE',
 	role: { name: 'customer' },
-	customer: { name: 'Asha' },
+	customer: { name: 'Asha', emailVerified: false },
+	emailVerifiedAt: null,
+	lockedUntil: null,
 	...change,
 })
 
@@ -47,6 +53,7 @@ const build = (
 
 				return created
 			}),
+			updateMany: vi.fn(async () => ({ count: 0 })),
 		},
 	}
 	const db = {
@@ -73,6 +80,10 @@ const build = (
 		issueTokens: vi.fn(async () => TOKENS),
 	}
 	const logger = { info: vi.fn() }
+	const locks = {
+		isLocked: vi.fn(() => false),
+		recordFailure: vi.fn(async () => ({ counted: true, locked: false })),
+	}
 	const service = new AuthService(
 		db as unknown as DatabaseService,
 		passwords as unknown as PasswordService,
@@ -80,9 +91,13 @@ const build = (
 		{ now: () => NOW } as unknown as Clock,
 		logger as unknown as LoggerService,
 		{ recordInTransaction: vi.fn(), announce: vi.fn() } as unknown as AuditLogService,
+		{ verifyTokenTtlHours: 24 } as unknown as Configuration,
+		{ issue: vi.fn(async () => 'verify-token') } as unknown as TokenLinkService,
+		locks as unknown as LoginLockService,
+		{ sendVerification: vi.fn(async () => undefined) } as unknown as MailService,
 	)
 
-	return { service, db, tx, passwords, sessions, logger, order }
+	return { service, locks, db, tx, passwords, sessions, logger, order }
 }
 
 const refused = async (promise: Promise<unknown>) => {
@@ -165,7 +180,13 @@ describe('AuthService.register', () => {
 
 		expect(sessions.create).toHaveBeenCalledWith(expect.anything(), 'user-1', INFO, NOW)
 		expect(result).toEqual({
-			user: { id: 'user-1', email: 'asha@example.com', role: 'customer', name: 'Asha' },
+			user: {
+				id: 'user-1',
+				email: 'asha@example.com',
+				role: 'customer',
+				name: 'Asha',
+				emailVerified: false,
+			},
 			tokens: TOKENS,
 		})
 	})
@@ -248,6 +269,7 @@ describe('AuthService.login', () => {
 			email: 'asha@example.com',
 			role: 'customer',
 			name: 'Asha',
+			emailVerified: false,
 		})
 	})
 
@@ -283,6 +305,7 @@ describe('AuthService.me', () => {
 			email: 'asha@example.com',
 			role: 'customer',
 			name: 'Asha',
+			emailVerified: false,
 		})
 	})
 
@@ -304,6 +327,6 @@ describe('AuthService.me', () => {
 		const { service } = build()
 		const answer = await service.me(auth)
 
-		expect(Object.keys(answer).sort()).toEqual(['email', 'id', 'name', 'role'])
+		expect(Object.keys(answer).sort()).toEqual(['email', 'emailVerified', 'id', 'name', 'role'])
 	})
 })

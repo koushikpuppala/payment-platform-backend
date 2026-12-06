@@ -232,11 +232,14 @@ describe('Audit trail for security and payment events (e2e)', () => {
 		}
 		const pay = () =>
 			as('customer').post('/api/v1/payments').set('Idempotency-Key', keyOf()).send({ invoiceId })
+		// Rows of one transaction share a timestamp, so their order is not part of the contract: compare sorted.
 		const changes = async () =>
-			(await rows({ entity: { in: ['payment', 'payment_attempt', 'allocation', 'invoice'] } })).map(
-				row =>
-					`${row.action} ${row.entity} ${JSON.stringify((row.oldData as { status?: string } | null)?.status ?? null)}->${JSON.stringify((row.newData as { status?: string } | null)?.status ?? null)}`,
-			)
+			(await rows({ entity: { in: ['payment', 'payment_attempt', 'allocation', 'invoice'] } }))
+				.map(
+					row =>
+						`${row.action} ${row.entity} ${JSON.stringify((row.oldData as { status?: string } | null)?.status ?? null)}->${JSON.stringify((row.newData as { status?: string } | null)?.status ?? null)}`,
+				)
+				.sort()
 
 		beforeEach(async () => {
 			const user = await db.customer.findFirstOrThrow()
@@ -271,15 +274,17 @@ describe('Audit trail for security and payment events (e2e)', () => {
 
 			await postWebhook(app, event.body, event.header).expect(200)
 
-			expect(await changes()).toEqual([
-				'CREATE payment null->"pending"',
-				'CREATE payment_attempt null->"created"',
-				'UPDATE payment_attempt "created"->"pending"',
-				'UPDATE payment_attempt "pending"->"succeeded"',
-				'UPDATE payment "pending"->"paid"',
-				'CREATE allocation null->null',
-				'UPDATE invoice "open"->"paid"',
-			])
+			expect(await changes()).toEqual(
+				[
+					'CREATE payment null->"pending"',
+					'CREATE payment_attempt null->"created"',
+					'UPDATE payment_attempt "created"->"pending"',
+					'UPDATE payment_attempt "pending"->"succeeded"',
+					'UPDATE payment "pending"->"paid"',
+					'CREATE allocation null->null',
+					'UPDATE invoice "open"->"paid"',
+				].sort(),
+			)
 			expect(created.body.result.paymentId).toBeTruthy()
 		})
 
@@ -287,12 +292,14 @@ describe('Audit trail for security and payment events (e2e)', () => {
 			adapter.mode = 'hang'
 			await pay().expect(504)
 
-			expect(await changes()).toEqual([
-				'CREATE payment null->"pending"',
-				'CREATE payment_attempt null->"created"',
-				'UPDATE payment_attempt "created"->"failed"',
-				'UPDATE payment "pending"->"failed"',
-			])
+			expect(await changes()).toEqual(
+				[
+					'CREATE payment null->"pending"',
+					'CREATE payment_attempt null->"created"',
+					'UPDATE payment_attempt "created"->"failed"',
+					'UPDATE payment "pending"->"failed"',
+				].sort(),
+			)
 		})
 
 		it('covers an expiry and a late success', async () => {

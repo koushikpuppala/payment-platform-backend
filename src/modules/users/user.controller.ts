@@ -1,5 +1,17 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common'
+import {
+	Body,
+	Controller,
+	Get,
+	Param,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Put,
+	Query,
+} from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
+import { CurrentAuth } from '../../common/decorators/currentAuth.decorator.js'
+import type { AuthContext } from '../../types/auth.js'
 import { Message } from '../../common/decorators/message.decorator.js'
 import { RequirePermission } from '../../common/decorators/requirePermission.decorator.js'
 import {
@@ -8,7 +20,12 @@ import {
 } from '../../common/openapi/decorators/apiEnvelope.decorator.js'
 import { ApiStandardErrors } from '../../common/openapi/decorators/apiStandardErrors.decorator.js'
 import { QueryUserDto } from './dto/queryUser.dto.js'
-import { CreateUserDto, ManagedUserDto, ReplaceUserBranchesDto } from './dto/user.dto.js'
+import {
+	CreateUserDto,
+	ManagedUserDto,
+	ReplaceUserBranchesDto,
+	UpdateUserStatusDto,
+} from './dto/user.dto.js'
 import { UserService } from './user.service.js'
 
 /** Staff and admin account management, for admins only (`users.manage`). Public sign up makes customers only. */
@@ -39,6 +56,24 @@ export class UserController {
 	@ApiStandardErrors()
 	list(@Query() query: QueryUserDto) {
 		return this.users.list(query)
+	}
+
+	@Patch(':id/status')
+	@RequirePermission('users.manage')
+	@Message('User status updated successfully.')
+	@ApiOperation({
+		summary: 'Suspend or reactivate a staff or admin user',
+		description:
+			'Suspending ends every session of the user at once. You cannot change your own status or suspend the last active admin. A customer id answers 404.',
+	})
+	@ApiEnvelope(ManagedUserDto)
+	@ApiStandardErrors()
+	setStatus(
+		@CurrentAuth() auth: AuthContext,
+		@Param('id', new ParseUUIDPipe()) id: string,
+		@Body() dto: UpdateUserStatusDto,
+	) {
+		return this.users.setStatus(auth, id, dto)
 	}
 
 	@Put(':id/branches')
