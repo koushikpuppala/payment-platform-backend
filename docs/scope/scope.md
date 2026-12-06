@@ -39,7 +39,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 20 | Reconciliation | Slice 4 | in-progress |
 | 21 | Refunds | Slice 4 | in-progress |
 | 22 | Admin payment monitoring | Slice 5 | in-progress |
-| 23 | Payment scenario test matrix | Closing | planned |
+| 23 | Payment scenario test matrix | Closing | done |
 | 24 | Docker and CI for both repos | Closing | planned |
 | 25 | Documentation and assignment report | Closing | planned |
 | 26 | Quality review and handover | Closing | planned |
@@ -344,10 +344,10 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 
 ## Closing
 
-### 23. Payment scenario test matrix · GA
+### 23. Payment scenario test matrix · done · GA
 Confirm every required scenario has a real test and fill the gaps: success, failure, duplicate request, duplicate, delayed and out of order webhook, invalid signature, gateway timeout, retry, refund, multiple successes, allocation limit, India weighted routing, international Stripe only, disabled gateway and reconciliation. Mocked providers only, no real money.
 **Done when:** the matrix is in the docs, each row points at a passing test, and the suite runs in CI.
-- [ ] Test it: `/test payment scenario matrix`
+- [x] Test it: `/test payment scenario matrix` (matrix in [docs/testing/payment-scenario-matrix.md](../testing/payment-scenario-matrix.md))
 
 ### 24. Docker and CI for both repos
 Each repo runs on its own with Docker Compose (database, queue store, app), has health and readiness checks, an environment example, and a CI workflow for install, format, lint, type check, build and tests.
