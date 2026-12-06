@@ -63,7 +63,7 @@ export const configureApp = (app: INestApplication): INestApplication => {
 
 	app.enableCors({
 		origin: config.origin,
-		methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+		methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
 		allowedHeaders: ['content-type', 'x-api-key'],
 		exposedHeaders: ['x-request-id', 'retry-after'],
 		maxAge: 600,

@@ -27,7 +27,7 @@ Not done: no real provider sandbox (Stripe, Razorpay, Cashfree) was called, no b
 | 2 | Cashfree: a refund retried after a timeout was refused for its repeated id and reported as failed, which could refund twice | the refund is looked up first and again after a refusal; failed only if it does not exist |
 | 3 | Razorpay: a refund retried after a timeout had no idempotency and could refund twice | refunds of the payment are listed first and ours is reused |
 | 4 | The 60 second claim lease was shorter than a batch of slow provider calls | lease is 5 minutes |
-| 5 | Failed reconcile or refund calls counted toward a gateway going `down`, which has no automatic recovery | only creating payments counts toward health |
+| 5 | Failed reconcile or refund calls counted toward a gateway going `down` | only creating payments counts toward health, and a reconcile answer lifts a `down` gateway |
 | 7 | Change password kept taking guesses while the account was locked | refused while locked |
 | 9 | A refund locked an attempt before checking it belongs to the payment | the lock includes the payment id |
 | 10 | A refund event with no amount skipped the amount check | amount is required, currency is compared |
