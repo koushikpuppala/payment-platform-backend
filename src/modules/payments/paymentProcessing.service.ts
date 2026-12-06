@@ -15,7 +15,7 @@ import {
 	type Invoice,
 } from '../../generated/prisma/client.js'
 import type { AuditEntry } from '../../types/audit.js'
-import type { GatewayEvent } from '../../types/gateway.js'
+import type { GatewayEvent, RefundEventPayload } from '../../types/gateway.js'
 import type { ProcessResult } from '../../types/payment.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
 import { settleRefund } from './refundSettlement.js'
@@ -226,7 +226,7 @@ export class PaymentProcessingService {
 			)
 
 		// The provider may say why it failed. Only a short code of letters is kept, never free text.
-		const said = (event.payload as { failureCode?: string } | null)?.failureCode
+		const said = (event.payload as RefundEventPayload)?.failureCode
 		const code = said && /^[a-z_]{1,40}$/.test(said) ? said : undefined
 
 		await settleRefund(

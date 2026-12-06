@@ -120,3 +120,9 @@ export type GatewayHealthView = {
 	lastSuccessAt: string | null
 	lastFailureAt: string | null
 }
+
+/** What a refund event may carry in its payload: a short failure code from the provider or from our own call. */
+export type RefundEventPayload = { failureCode?: string } | null
+
+/** A database or provider error that carries a code. */
+export type CodedError = { code?: string }

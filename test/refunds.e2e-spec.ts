@@ -42,10 +42,15 @@ describe('Refunds (e2e)', () => {
 			.set('Idempotency-Key', key ?? `refund-key-${keys.toString().padStart(6, '0')}`)
 			.send({ paymentId, attemptId: attempt, amount, reason })
 	}
+	const nextPayKey = () => {
+		keys += 1
+
+		return `pay-key-${keys.toString().padStart(6, '0')}`
+	}
 	const payFully = async () => {
 		const response = await as(asha)
 			.post('/api/v1/payments')
-			.set('Idempotency-Key', `pay-key-${(keys += 1).toString().padStart(6, '0')}`)
+			.set('Idempotency-Key', nextPayKey())
 			.send({ invoiceId })
 			.expect(201)
 		const attempt = await db.paymentAttempt.findFirstOrThrow({

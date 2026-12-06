@@ -12,7 +12,11 @@ import type {
 	CreateRefundInput,
 	RefundAnswer,
 } from '../../../../types/gateway.js'
-import type { RazorpayWebhookBody } from '../../../../types/razorpay.js'
+import type {
+	RazorpayError,
+	RazorpayLinkPayment,
+	RazorpayWebhookBody,
+} from '../../../../types/razorpay.js'
 import { GatewayFailure } from '../../gatewayFailure.js'
 import { toGatewayEvent } from './razorpayEvent.js'
 
@@ -74,7 +78,7 @@ export class RazorpayAdapter implements GatewayAdapter {
 	 */
 	async createRefund(input: CreateRefundInput): Promise<RefundAnswer> {
 		const link = await this.client.paymentLink.fetch(input.providerReference)
-		const payments = link.payments as unknown as { payment_id?: string }[] | null
+		const payments = link.payments as unknown as RazorpayLinkPayment[] | null
 		const paymentId = payments?.[0]?.payment_id
 
 		if (!paymentId) return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
@@ -96,7 +100,7 @@ export class RazorpayAdapter implements GatewayAdapter {
 							: 'pending',
 			}
 		} catch (error) {
-			const status = (error as { statusCode?: number }).statusCode
+			const status = (error as RazorpayError).statusCode
 
 			if (status !== undefined && status >= 400 && status < 500)
 				return { providerRefundId: null, status: 'failed', failureCode: 'refund_refused' }

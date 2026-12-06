@@ -19,7 +19,7 @@ import {
 import type { Paginated } from '../../types/api.js'
 import type { AuditEntry } from '../../types/audit.js'
 import type { AuthContext } from '../../types/auth.js'
-import type { GatewayEvent } from '../../types/gateway.js'
+import type { CodedError, GatewayEvent } from '../../types/gateway.js'
 import { AuditLogService } from '../auditLog/auditLog.service.js'
 import { callProvider } from '../gateways/callProvider.js'
 import { GatewayHealthService } from '../gateways/gatewayHealth.service.js'
@@ -85,7 +85,7 @@ export class RefundService {
 				if (
 					error instanceof Error &&
 					'code' in error &&
-					(error as { code?: string }).code === UNIQUE_VIOLATION
+					(error as CodedError).code === UNIQUE_VIOLATION
 				)
 					throw new AppException(
 						'IDEMPOTENCY_KEY_IN_FLIGHT',

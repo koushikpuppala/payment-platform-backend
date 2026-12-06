@@ -4,6 +4,9 @@ import { Gateway } from '../../../../generated/prisma/client.js'
 import type {
 	CashfreeAnswer,
 	CashfreeLink,
+	CashfreeOrder,
+	CashfreeRefundAnswer,
+	CashfreeReply,
 	CashfreeWebhookBody,
 } from '../../../../types/cashfree.js'
 import type {
@@ -80,7 +83,7 @@ export class CashfreeAdapter implements GatewayAdapter {
 	 * twice, so a repeat finds the same refund. A 4xx answer is `failed`; anything else throws and is retried.
 	 */
 	async createRefund(input: CreateRefundInput, signal?: AbortSignal): Promise<RefundAnswer> {
-		const orders = await this.callJson<{ order_id?: string; order_status?: string }[]>(
+		const orders = await this.callJson<CashfreeOrder[]>(
 			'GET',
 			`/links/${encodeURIComponent(input.providerReference)}/orders`,
 			signal,
@@ -92,7 +95,7 @@ export class CashfreeAdapter implements GatewayAdapter {
 		if (!orders.ok || !paid?.order_id)
 			return { providerRefundId: null, status: 'failed', failureCode: 'no_payment' }
 
-		const answer = await this.callJson<{ cf_refund_id?: string | number; refund_status?: string }>(
+		const answer = await this.callJson<CashfreeRefundAnswer>(
 			'POST',
 			`/orders/${encodeURIComponent(paid.order_id)}/refunds`,
 			signal,
@@ -214,7 +217,7 @@ export class CashfreeAdapter implements GatewayAdapter {
 		path: string,
 		signal: AbortSignal | undefined,
 		body?: object,
-	): Promise<{ ok: boolean; status: number; body: T }> {
+	): Promise<CashfreeReply<T>> {
 		const response = await fetch(`${BASE[this.env]}${path}`, {
 			method,
 			signal,
