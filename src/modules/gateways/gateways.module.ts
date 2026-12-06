@@ -10,6 +10,6 @@ import { GatewayRegistry } from './gatewayRegistry.js'
 	imports: [AuditLogModule],
 	controllers: [GatewayController],
 	providers: [GatewayRegistry, GatewayService, RoutingService, GatewayHealthService],
-	exports: [GatewayRegistry, RoutingService, GatewayHealthService],
+	exports: [GatewayRegistry, RoutingService, GatewayHealthService, GatewayService],
 })
 export class GatewaysModule {}

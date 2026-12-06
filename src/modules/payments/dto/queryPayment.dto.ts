@@ -3,7 +3,7 @@ import { Transform, type TransformFnParams } from 'class-transformer'
 import { IsEnum, IsIn, IsOptional, IsString, Length, Equals, MaxLength } from 'class-validator'
 import { DateRangeQueryDto } from '../../../common/dto/dateRangeQuery.dto.js'
 import { withDescending } from '../../../common/utils/sort.js'
-import { PaymentStatus } from '../../../generated/prisma/client.js'
+import { Gateway, PaymentStatus } from '../../../generated/prisma/client.js'
 
 /** What the payment list may be sorted by. `status` follows the enum order (pending, paid, failed, cancelled). */
 export const PAYMENT_SORTS = withDescending(['createdAt', 'status'] as const)
@@ -21,6 +21,21 @@ export class QueryPaymentDto extends DateRangeQueryDto {
 	@IsOptional()
 	@IsEnum(PaymentStatus)
 	status?: PaymentStatus
+
+	@ApiPropertyOptional({
+		enum: Gateway,
+		enumName: 'Gateway',
+		description: 'Payments with an attempt on this gateway.',
+	})
+	@IsOptional()
+	@IsEnum(Gateway)
+	gateway?: Gateway
+
+	@ApiPropertyOptional({ maxLength: 16, example: 'MAIN', description: 'A branch code, exactly.' })
+	@IsOptional()
+	@IsString()
+	@MaxLength(16)
+	branch?: string
 
 	@ApiPropertyOptional({ maxLength: 50, description: 'Invoice number, exact, any letter case.' })
 	@IsOptional()

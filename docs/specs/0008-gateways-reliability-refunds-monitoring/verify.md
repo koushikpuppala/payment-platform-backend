@@ -86,3 +86,21 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 
 ### Acceptance-criteria coverage
 - F-AC-1 cap and access steps · F-AC-2 reservation and excess steps · F-AC-3 provider and refusal steps · F-AC-4 event steps · F-AC-5 list step
+
+## Part G · admin payment monitoring (row 22)
+
+### UI / manual
+- [ ] Sign in as `admin@example.test` and open `/admin` → payment counts by status, three gateway cards with health, recent failed attempts with the failure in words, and a note when jobs are dead → G-AC-2
+- [ ] Open `/admin/payments`, filter by Branch code and Gateway → the list narrows, every branch is visible → G-AC-1
+- [ ] Open a payment → the same review as staff plus a Reconcile button (while pending) and a Refund form (when an attempt succeeded) → G-AC-1
+- [ ] Refund 10.50 rupees → "The refund was started"; the same page then shows it pending; a second press with the same page is one refund → G-AC-1
+- [ ] Open `/admin/gateways`, switch Razorpay on with weight 40 → Saved; try to switch the last gateway off → the server's message; a gateway with no keys has a disabled switch and a notice → G-AC-3
+- [ ] Open `/admin`, `/admin/payments` and `/admin/gateways` as a customer and as staff → redirected to their own page → G-AC-4
+
+### Commands
+- [ ] `GET /api/v1/admin/overview` as admin → numbers and rows; staff and customer → 403 → G-AC-2
+- [ ] `GET /api/v1/payments?gateway=RAZORPAY&branch=MAIN` as admin → filtered; `gateway=NOPE` → 400 → G-AC-1
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) in the backend and `pnpm typecheck`, `pnpm test`, `pnpm build` in the frontend → green → G-AC-1 to G-AC-4
+
+### Acceptance-criteria coverage
+- G-AC-1 list, review, reconcile and refund steps · G-AC-2 dashboard steps · G-AC-3 gateways step · G-AC-4 role step

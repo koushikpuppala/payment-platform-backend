@@ -1,6 +1,81 @@
 {
 	"components": {
 		"schemas": {
+			"AdminOverview": {
+				"properties": {
+					"deadJobs": {
+						"description": "Background jobs that gave up and need a requeue.",
+						"type": "integer"
+					},
+					"gateways": {
+						"items": {
+							"$ref": "#/components/schemas/GatewayConfig"
+						},
+						"type": "array"
+					},
+					"payments": {
+						"items": {
+							"$ref": "#/components/schemas/StatusCount"
+						},
+						"type": "array"
+					},
+					"recentFailures": {
+						"items": {
+							"$ref": "#/components/schemas/RecentFailure"
+						},
+						"type": "array"
+					},
+					"windowDays": {
+						"example": 7,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"windowDays",
+					"payments",
+					"gateways",
+					"recentFailures",
+					"deadJobs"
+				],
+				"type": "object"
+			},
+			"AdminOverviewEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/AdminOverview"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
 			"AttemptStatus": {
 				"enum": [
 					"CREATED",
@@ -2073,6 +2148,44 @@
 				],
 				"type": "object"
 			},
+			"RecentFailure": {
+				"properties": {
+					"at": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"failureCode": {
+						"example": "timeout",
+						"nullable": true,
+						"type": "string"
+					},
+					"gateway": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/Gateway"
+							}
+						]
+					},
+					"invoiceNumber": {
+						"example": "INV-2026-0001",
+						"type": "string"
+					},
+					"paymentId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					}
+				},
+				"required": [
+					"paymentId",
+					"invoiceNumber",
+					"gateway",
+					"failureCode",
+					"at"
+				],
+				"type": "object"
+			},
 			"ReconcileResult": {
 				"properties": {
 					"attemptId": {
@@ -2465,6 +2578,11 @@
 							}
 						]
 					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
 					"providerReference": {
 						"nullable": true,
 						"type": "string"
@@ -2484,6 +2602,7 @@
 					}
 				},
 				"required": [
+					"id",
 					"attemptNumber",
 					"gateway",
 					"status",
@@ -2593,6 +2712,25 @@
 					"accessTokenExpiresIn",
 					"refreshToken",
 					"refreshTokenExpiresIn"
+				],
+				"type": "object"
+			},
+			"StatusCount": {
+				"properties": {
+					"count": {
+						"type": "integer"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/PaymentStatus"
+							}
+						]
+					}
+				},
+				"required": [
+					"status",
+					"count"
 				],
 				"type": "object"
 			},
@@ -2770,6 +2908,83 @@
 					"Health"
 				],
 				"x-unthrottled": true
+			}
+		},
+		"/api/v1/admin/overview": {
+			"get": {
+				"description": "Payments by status for the last 7 days, every gateway with its health, the 10 most recent failed attempts, and the number of dead background jobs.",
+				"operationId": "Admin_overview",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AdminOverviewEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "The admin dashboard",
+				"tags": [
+					"Admin"
+				]
 			}
 		},
 		"/api/v1/audit-logs": {
@@ -5050,6 +5265,26 @@
 						"required": false,
 						"schema": {
 							"$ref": "#/components/schemas/PaymentStatus"
+						}
+					},
+					{
+						"description": "Payments with an attempt on this gateway.",
+						"in": "query",
+						"name": "gateway",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/Gateway"
+						}
+					},
+					{
+						"description": "A branch code, exactly.",
+						"in": "query",
+						"name": "branch",
+						"required": false,
+						"schema": {
+							"example": "MAIN",
+							"maxLength": 16,
+							"type": "string"
 						}
 					},
 					{

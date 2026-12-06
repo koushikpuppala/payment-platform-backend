@@ -334,10 +334,10 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Admin payment list, payment and attempt details, event history and gateway health, with a thin admin dashboard. Backend and frontend.
 **Done when:** an admin can filter all payments, open a payment with every attempt and event, see recent gateway failures, and run reconcile from the details page.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop admin payment monitoring`
-  - [ ] Admin overview route (G-AC-2)
-  - [ ] Admin payments list and detail with reconcile and refund (G-AC-1)
-  - [ ] Admin dashboard and gateways page (G-AC-2 to G-AC-4)
+- [x] Build it: `/develop admin payment monitoring`
+  - [x] Admin overview route (G-AC-2)
+  - [x] Admin payments list and detail with reconcile and refund (G-AC-1)
+  - [x] Admin dashboard and gateways page (G-AC-2 to G-AC-4)
 - [ ] Verify it: `/check verify admin payment monitoring`
 - [ ] Test it: `/test admin payment monitoring`
 Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), part G · code in `src/modules/admin/` (backend), `src/app/(admin)/` (frontend)

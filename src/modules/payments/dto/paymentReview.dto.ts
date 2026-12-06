@@ -61,6 +61,9 @@ export class PaymentRowDto {
 /** One attempt in a review (the `ReviewAttempt` schema). */
 @ApiSchema({ name: 'ReviewAttempt' })
 export class ReviewAttemptDto {
+	@ApiUuid()
+	id!: string
+
 	@ApiProperty({ type: 'integer' })
 	attemptNumber!: number
 

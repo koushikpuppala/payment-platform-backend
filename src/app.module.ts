@@ -3,6 +3,7 @@ import { CommonModule } from './common/common.module.js'
 import { LoggerModule } from './common/logger/logger.module.js'
 import { ConfigModule } from './config/config.module.js'
 import { DatabaseModule } from './database/database.module.js'
+import { AdminModule } from './modules/admin/admin.module.js'
 import { AuditLogModule } from './modules/auditLog/auditLog.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { BranchModule } from './modules/branches/branch.module.js'
@@ -35,6 +36,7 @@ import { RedisModule } from './redis/redis.module.js'
 		BranchModule,
 		OutboxModule,
 		RefundModule,
+		AdminModule,
 		UserModule,
 	],
 })
