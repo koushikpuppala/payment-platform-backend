@@ -24,6 +24,12 @@ export class PaymentRowDto {
 	@ApiMoney()
 	amount!: Money
 
+	@ApiMoney({
+		description:
+			'Money collected beyond what the invoice could take, for example a second payment. Refund or review it.',
+	})
+	excess!: Money
+
 	@ApiDateTime()
 	createdAt!: string
 
