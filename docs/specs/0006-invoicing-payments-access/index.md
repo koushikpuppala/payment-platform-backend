@@ -1,7 +1,7 @@
 # 0006. Invoices, Stripe payment, webhook allocation, permissions and staff
 
 **Date**: 2026-12-06
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

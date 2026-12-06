@@ -70,11 +70,11 @@ Rejected: an admin create invoice API now (widens the row, no row asks for it, a
 
 ## Build plan
 
-1. Backend: demo seed in `src/seed.ts` (branches, customers, users, staff, admin, invoices, items, the paid invoice's payment, attempt and allocation) behind `SEED_DEMO_DATA`, plus the `SEED_ADMIN_EMAIL` bootstrap, with the production refusal for demo data and a test that runs it twice and calls `assertCountersConsistent`, satisfies **AC-5**, **AC-9**
-2. Backend: `invoices` module (controller, service, mapper, DTOs, module imported in `app.module.ts`) with list and detail, the customer scope, `toMoney`, `toOrderBy`, `@RequireRole('customer')`, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**
-3. Backend: API tests for list, filter, sort, pagination, detail, cross customer 404 equality, role 403, and regenerate `openapi.json`, satisfies **AC-1** to **AC-4**, **AC-6**
-4. Frontend: `pnpm api:sync` and `pnpm api:generate`, typed `invoices` actions (loaders), satisfies **AC-7**
-5. Frontend: replace the `/invoices` placeholder with the list page and add `/invoices/[id]` (detail, not found, retry state), each starting with `requireUser()`, with tests and an axe check, satisfies **AC-7**, **AC-8**
+- [x] 1. Backend: demo seed in `src/seed.ts` (branches, customers, users, staff, admin, invoices, items, the paid invoice's payment, attempt and allocation) behind `SEED_DEMO_DATA`, plus the `SEED_ADMIN_EMAIL` bootstrap, with the production refusal for demo data and a test that runs it twice and calls `assertCountersConsistent`, satisfies **AC-5**, **AC-9**
+- [x] 2. Backend: `invoices` module (controller, service, mapper, DTOs, module imported in `app.module.ts`) with list and detail, the customer scope, `toMoney`, `toOrderBy`, `@RequireRole('customer')`, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**
+- [x] 3. Backend: API tests for list, filter, sort, pagination, detail, cross customer 404 equality, role 403, and regenerate `openapi.json`, satisfies **AC-1** to **AC-4**, **AC-6**
+- [x] 4. Frontend: `pnpm api:sync` and `pnpm api:generate`, typed `invoices` actions (loaders), satisfies **AC-7**
+- [x] 5. Frontend: replace the `/invoices` placeholder with the list page and add `/invoices/[id]` (detail, not found, retry state), each starting with `requireUser()`, with tests and an axe check, satisfies **AC-7**, **AC-8**
 
 ## Consequences
 
