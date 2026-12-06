@@ -29,6 +29,13 @@ export class Configuration {
 	readonly sessionMaxDays = this.positiveInteger('SESSION_MAX_DAYS', 30)
 	readonly refreshReuseGraceSeconds = this.positiveInteger('REFRESH_REUSE_GRACE_SECONDS', 10)
 
+	// Seed script only (spec 0006 child 0001). Demo data is for local and test databases and is refused in
+	// production. The admin bootstrap works everywhere: it gives a real database its first admin.
+	readonly seedDemoData = this.boolean('SEED_DEMO_DATA', false)
+	readonly seedDemoPassword = this.optional('SEED_DEMO_PASSWORD')
+	readonly seedAdminEmail = this.optional('SEED_ADMIN_EMAIL')
+	readonly seedAdminPassword = this.optional('SEED_ADMIN_PASSWORD')
+
 	// Logging: always on. LOG_TO_FILE only decides whether it also writes rotating files.
 	readonly logLevel = this.logLevelFrom(process.env.LOG_LEVEL)
 	readonly logDir = this.get('LOG_DIR', 'logs')
