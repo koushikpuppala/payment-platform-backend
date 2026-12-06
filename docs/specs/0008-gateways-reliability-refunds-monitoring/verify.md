@@ -38,3 +38,17 @@ _Steps derived from the spec 0008 acceptance criteria, one section per part. `/c
 
 ### Acceptance-criteria coverage
 - C-AC-1 rollback test · C-AC-2 run, retry, dead and lease steps · C-AC-3 the reconcile and refund handlers (parts E and F) · C-AC-4 unchanged webhook route · C-AC-5 list and requeue steps
+
+## Part E · reconciliation (row 20)
+
+### Commands
+- [ ] Leave a Stripe test payment unpaid, then `POST /api/v1/payments/<id>/reconcile` as staff → `pending`; pay it on Stripe's page but stop the webhook forwarding, reconcile again → `paid`, invoice paid, one `payment_events` row with type `reconcile.paid` → E-AC-1, E-AC-2
+- [ ] Reconcile the same payment again → `nothing_to_do` and no change; then let the late webhook arrive → a normal repeat, no second allocation → E-AC-2
+- [ ] Let a session expire and reconcile → attempt `failed` with `expired`, payment `failed` → E-AC-2
+- [ ] Stop the provider's network and reconcile → 503, `gateway_health` shows one more failure, nothing changed → E-AC-2
+- [ ] Customer token → 403; staff of another branch → 404 → E-AC-3
+- [ ] With the worker on and `RECONCILE_STALE_MINUTES=1`, leave an attempt pending → a `payment.reconcile` job appears once, runs, and the audit rows carry actor `reconcile` → E-AC-3, E-AC-4
+- [ ] `pnpm test`, `pnpm test:e2e`, `pnpm openapi:generate` (no diff) → green → E-AC-1 to E-AC-4
+
+### Acceptance-criteria coverage
+- E-AC-1 adapter unit tests · E-AC-2 reconcile and repeat steps · E-AC-3 route, scope and scheduled steps · E-AC-4 the audit actor checks

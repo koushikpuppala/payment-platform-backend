@@ -305,9 +305,9 @@ Spec [0008](../specs/0008-gateways-reliability-refunds-monitoring/index.md), par
 Check uncertain attempts against the provider and settle them. An admin can run it on a payment and a scheduled job covers stale pending attempts. Backend and frontend (admin action).
 **Done when:** a payment stuck in an uncertain state is resolved from the provider's answer, the run is idempotent and audited, and `payments.reconcile` is required.
 - [x] Design it (spec): `/architect scope rows 16 to 22 as one batch`
-- [ ] Build it: `/develop reconciliation`
-  - [ ] `fetchStatus` on the three adapters (E-AC-1)
-  - [ ] Reconcile service, route and scheduled producer (E-AC-2 to E-AC-4)
+- [x] Build it: `/develop reconciliation`
+  - [x] `fetchStatus` on the three adapters (E-AC-1)
+  - [x] Reconcile service, route and scheduled producer (E-AC-2 to E-AC-4)
 - [ ] Verify it: `/check verify reconciliation`
 - [ ] Test it: `/test reconciliation`
 - [ ] Review it (fresh model): `/check review reconciliation`

@@ -2,11 +2,11 @@
 import { createHmac } from 'node:crypto'
 import { RazorpayAdapter } from './razorpay.adapter.js'
 
-const sdk = vi.hoisted(() => ({ create: vi.fn(), all: vi.fn() }))
+const sdk = vi.hoisted(() => ({ create: vi.fn(), all: vi.fn(), fetch: vi.fn() }))
 
 vi.mock('razorpay', () => ({
 	default: class {
-		paymentLink = { create: sdk.create, all: sdk.all }
+		paymentLink = { create: sdk.create, all: sdk.all, fetch: sdk.fetch }
 	},
 }))
 
@@ -171,5 +171,24 @@ describe('verifyWebhook', () => {
 				'x-razorpay-signature': sign(body, ''),
 			}),
 		).toBeNull()
+	})
+})
+
+describe('fetchStatus (spec 0008 E-AC-1)', () => {
+	it.each([
+		['paid', 'paid'],
+		['expired', 'expired'],
+		['cancelled', 'failed'],
+		['created', 'pending'],
+		['partially_paid', 'pending'],
+	])('maps a %s link to %s, with the amount paid in paise', async (status, kind) => {
+		sdk.fetch.mockResolvedValue({ id: 'plink_1', status, amount_paid: 80_000, currency: 'INR' })
+
+		expect(
+			await new RazorpayAdapter('k', 's', SECRET).fetchStatus({
+				attemptId: 'a',
+				providerReference: 'plink_1',
+			}),
+		).toEqual({ kind, amountMinor: 80_000n, currency: 'INR' })
 	})
 })
