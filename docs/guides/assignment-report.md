@@ -1,17 +1,18 @@
 # Assignment report
 
-A payment handling platform in two repositories: `payment-platform-backend` (NestJS API) and `payment-platform-frontend` (Next.js site). Customers pay invoices through Stripe, Razorpay or Cashfree, the backend picks the gateway, and verified webhooks decide the payment status and the invoice allocation. Staff and admin monitor, reconcile and refund.
+A payment handling platform in two repositories: `payment-platform-backend` (NestJS API) and `payment-platform-frontend` (Next.js site). Customers pay invoices through Stripe, Razorpay or Cashfree, the backend picks the gateway, and verified webhooks decide the payment status and the invoice allocation. Staff and admin monitor, reconcile and refund. Staff also complete installation jobs, including completions made offline and sent later.
 
 ## What was built
 
 | Area | Delivered |
 | --- | --- |
 | Accounts | email and password sign in for three roles, rotating refresh tokens, email verification, password reset and change, sign out everywhere, account lock, admin suspend |
-| Access | nine permission keys, row scope by customer, branch or admin, staff accounts and branches created only by an admin |
+| Access | twelve permission keys, row scope by customer, branch or admin, staff accounts and branches created only by an admin |
 | Invoices and payments | customer invoice list and detail, pay the full outstanding balance through a hosted page, idempotent create, status page that follows the verified webhook |
 | Gateways | Stripe, Razorpay and Cashfree adapters behind one interface, weighted routing for INR, Stripe only for other currencies, gateway health, admin switches and weights |
 | Money safety | signed webhooks on exact bytes, one transaction per event, dedupe, late and out of order events, amount checks, allocation caps, excess tracking, counters proved by a test |
 | Operations | outbox and worker with retries and dead jobs, reconcile (manual and scheduled), retry with a reconcile first, refunds with credit notes, staff payment search and review, admin dashboard, audit trail |
+| Installation completion | jobs created, assigned, edited and cancelled with a version check, an engineer completion that is safe to repeat and to send late, conflicts held for office review, devices and materials recorded, staff screens with a form that keeps the work on a poor connection |
 | Delivery | Docker images and Compose for both repos, CI (lint, types, build, tests, OpenAPI check, Docker, audit, secret scan), a scenario matrix across all three providers |
 
 ## Assumptions
@@ -21,6 +22,7 @@ A payment handling platform in two repositories: `payment-platform-backend` (Nes
 - A customer's region is not collected. Routing uses currency, which is what the invoice already carries.
 - The admin sets a staff member's first password (the API has no email invite). It is not forced to change on first sign in.
 - Invoices are created by a seed script. There is no invoice creation API or screen.
+- An engineer is a staff user of the branch. Device clocks can be wrong, so the job version decides order, not the device time.
 - Provider field names for Razorpay and Cashfree were written from their documentation, with fakes in tests.
 
 ## Edge cases handled
@@ -31,6 +33,8 @@ A payment handling platform in two repositories: `payment-platform-backend` (Nes
 - A webhook delivered twice, late, out of order, with the wrong amount, for an unknown payment, or with a bad signature.
 - A success after the page expired, a second success for a paid payment (kept as excess), and a retry on an attempt the provider already settled.
 - Two refunds at once for the same money, a refund over the cap, a provider that refuses or is down.
+- An installation completed offline after the office changed or cancelled the job: kept for review, never applied silently and never lost.
+- The same completion sent twice, two completions for one job, and a device serial number already installed elsewhere.
 - Two admins suspending each other, a locked account guessed in parallel, a reset link used twice.
 
 ## Transaction decisions
@@ -62,6 +66,7 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 - Weights are random, so short runs differ from the weights.
 - Staff and admin have no screens for password change or session list (the API exists).
 - Excess money (a double payment) is detected and listed, then refunded by hand.
+- A conflicting offline completion is decided by a person, not merged by a rule: nothing is applied wrongly, at the cost of office work.
 
 ## Known limitations and what is left
 
@@ -69,6 +74,7 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 - Pending refunds that the provider never confirms are completed only by the provider's event; there is no scheduled refund status check.
 - Tests use fake provider adapters, with webhook payloads signed by the real algorithms.
 - No invoice creation, no admin audit screen, no screens for branches and users (API only).
+- Installation jobs are created and assigned through the API, with no screen yet. Photo and signature upload is not built.
 
 ## Quality review
 
