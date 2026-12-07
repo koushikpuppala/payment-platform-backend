@@ -12,6 +12,7 @@ import { GatewaysModule } from './modules/gateways/gateways.module.js'
 import { InvoiceModule } from './modules/invoices/invoice.module.js'
 import { OutboxModule } from './modules/outbox/outbox.module.js'
 import { PaymentModule } from './modules/payments/payment.module.js'
+import { InstallationJobModule } from './modules/installationJobs/installationJob.module.js'
 import { RefundModule } from './modules/refunds/refund.module.js'
 import { UserModule } from './modules/users/user.module.js'
 import { WebhookModule } from './modules/webhooks/webhook.module.js'
@@ -36,6 +37,7 @@ import { RedisModule } from './redis/redis.module.js'
 		BranchModule,
 		OutboxModule,
 		RefundModule,
+		InstallationJobModule,
 		AdminModule,
 		UserModule,
 	],

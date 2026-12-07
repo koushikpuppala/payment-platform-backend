@@ -1,6 +1,6 @@
 # Subscription and field service platform: solution design and submission
 
-This is the written answer to the "Practical System Design & Implementation Assignment". It designs the whole scenario (customers, plans, installation visits, payments, service activation, basic support, offline engineers) and it builds one workflow end to end: **Option A, payment handling**.
+This is the written answer to the "Practical System Design & Implementation Assignment". It designs the whole scenario (customers, plans, installation visits, payments, service activation, basic support, offline engineers) and it builds two workflows end to end: **Option A, payment handling**, and **Option B, installation completion** (jobs, office changes, the engineer's offline completion, conflict handling).
 
 Read this file first. It points to everything else.
 
@@ -24,17 +24,18 @@ The diagrams are Mermaid text files (editable) with exported PNG and SVG images.
 
 ## 2. What is built and what is designed
 
-The assignment asks for a full design and one working workflow. I chose **Option A** because money is where a wrong rule costs the most, and because the callback, retry and allocation rules in the brief (duplicates, delays, timeouts) can be proved with tests.
+The assignment asks for a full design and one working workflow. I built **Option A** first because money is where a wrong rule costs the most, and because the callback, retry and allocation rules in the brief (duplicates, delays, timeouts) can be proved with tests.
 
 | Part | Status |
 | --- | --- |
 | Payment handling: create payment, hosted checkout, signed and duplicate safe callbacks, allocation to an invoice, reconcile, refunds, three gateways | **Built and tested** |
 | Users, roles, permissions, branch scope, sessions, audit trail, idempotency, outbox worker, admin and staff screens | **Built and tested** |
 | Plans with price versions, services at several addresses, sold terms, activation rules and overrides | **Designed** (schema proven in `schema-checks.sql`, API in `api-design.md`, not coded) |
-| Installation jobs, engineer completion, offline sync, evidence upload | **Designed** (Option B is not built) |
+| Installation jobs: create, assign, edit, cancel with version checks, engineer completion that is safe to repeat and to send late, held submissions for office review, devices and materials, evidence references, branch scope, audit | **Built and tested** (Option B, `test/installationJobs.e2e-spec.ts`, `test/installationSchema.e2e-spec.ts`) |
+| Evidence file upload (signed URLs and private storage), the batch sync route, linking a completed job to service activation | **Designed** (no storage service is wired, and the service and plan modules are not coded) |
 | Basic support tickets | **Designed** |
 
-The built system is a payment platform for invoices. It does not yet know about plans or installation jobs. Where the scenario links them (a service becomes active when the first invoice is paid and the installation is verified) the design is complete and the building blocks it relies on (verified callbacks, allocation, branch scope, idempotency, audit) are the ones that are built. Section 5 marks each rule as built or designed.
+The built system is a payment platform for invoices plus installation jobs. It does not yet know about plans or sold service terms: a job points at the customer's existing service reference. Where the scenario links activation to a payment and a verified installation (a service becomes active when the first invoice is paid and the installation is verified) the design is complete and the building blocks it relies on (verified callbacks, allocation, branch scope, idempotency, audit) are the ones that are built. Section 5 marks each rule as built or designed.
 
 ## 3. Assumptions
 
@@ -118,7 +119,7 @@ For each case: the rule, how the API prevents the wrong action, how the database
 
 An office user then accepts or rejects the held submission (`POST .../submissions/{id}/resolve`), and that decision is audited.
 **Database.** `job_submissions.client_submission_id` is unique, so the same upload twice cannot create two rows. A partial unique index allows one `accepted` submission per job. `installation_jobs.version` is bumped by every office change. A partial unique index allows one open job per service. A device serial number is unique, so the same device cannot be recorded as installed in two places.
-**Proof.** `schema-checks.sql` cases 5 (jobs and sync). **Status:** designed (Option B). The idempotency key mechanism it reuses is built and tested for payments.
+**Proof.** `test/installationJobs.e2e-spec.ts` (every row of the table above, plus two identical submissions sent at once, two office changes with the same version, a reassigned engineer, a cancelled job and the resolve decision) and `test/installationSchema.e2e-spec.ts` (each database rule by constraint name). `schema-checks.sql` case 5 proves the same rules on the full design schema. **Status:** built (Option B). What differs from the design text is listed in [api-design.md](api-design.md#installation-jobs-built-option-b).
 
 ![Offline sync](diagrams/05-offline-sync.png)
 
@@ -230,11 +231,11 @@ The brief asks me to say when a requirement is unclear or a business decision ca
 | 7 | Can a device clock be trusted? | Phones are often wrong. | No. The device time is stored for information. The server's receive time and the job version decide order. |
 | 8 | What happens to an active service when a payment is refunded or charged back? | Policy. | Nothing automatic. The refund shows on the review screen and an office user decides on suspension. |
 | 9 | What is the retention period for audit rows and evidence? | Legal. | Keep everything for now. The design allows monthly partitions so old months can be archived later. |
-| 10 | The brief says choose Option A or B, but activation needs both a payment and an installation. | The two halves depend on each other. | Build Option A, design Option B with the same building blocks (idempotency, version checks, audit), and state this clearly. |
+| 10 | The brief says choose Option A or B, but activation needs both a payment and an installation. | The two halves depend on each other. | Option A was built first, then Option B on the same building blocks (idempotency, version checks, audit). Activation itself stays designed, because the plan and service modules are not coded. |
 
 ## 12. Known limitations and what I would improve next
 
-- Build Option B (installation completion, offline sync, evidence upload) and the plan, service and support modules from the designed schema.
+- Add evidence upload (signed URLs to private storage), the batch `POST /sync/submissions` route, a separate `engineer` role (today an engineer is a `staff` user of the branch), and the plan, service and support modules from the designed schema, so a completed job can feed service activation.
 - Run Razorpay, Cashfree and Stripe against their sandboxes, then record a pass in each `verify.md`.
 - An in system override request step, PostgreSQL row level security as a second scope layer, keyset paging, `audit_logs` partitions, and a scheduled refund status check.
 - Move the worker to its own process and add metrics (Prometheus) and tracing (OpenTelemetry). Today there are structured logs with request ids, health and readiness routes, an admin dashboard and optional Sentry.

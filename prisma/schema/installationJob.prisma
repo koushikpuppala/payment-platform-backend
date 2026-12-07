@@ -1,0 +1,52 @@
+// A visit to install a service at a customer's address (Option B, installation completion). The office creates it for
+// a service reference, assigns it to an engineer (a staff user) and the engineer completes it, online or from the
+// offline queue of the field app.
+//
+// `version` starts at 1 and goes up by one on every office change (assign, edit, cancel, accepted resolution). An
+// engineer's app remembers the version it loaded and sends it back as `baseVersion`, so a completion made against a
+// job the office changed in the meantime is held for review instead of being applied on top of the change.
+//
+// Keys that make a mismatch impossible:
+//   (serviceReferenceId, customerId) -> service_references: the job names a service of its own customer
+//   unique (id, branchId)           target of nothing yet, kept so a later table can pin the branch the same way
+// The partial unique index allows one job in flight (pending or assigned) per service reference. Its predicate uses
+// `=` and `OR`, never `IN`, so `prisma migrate diff` reports no drift.
+// CHECKs (hand written in the `installation_jobs` migration): version > 0, completed needs completed_at, cancelled
+// needs cancelled_at and cancel_reason, assigned needs an engineer.
+model InstallationJob {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  serviceReferenceId String    @map("service_reference_id") @db.Uuid
+  customerId         String    @map("customer_id") @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  engineerId         String?   @map("engineer_id") @db.Uuid
+  status             JobStatus @default(PENDING)
+  scheduledFor       DateTime? @map("scheduled_for") @db.Timestamptz(3)
+  notes              String?
+  version            Int       @default(1)
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz(3)
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason       String?   @map("cancel_reason")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch           Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  engineer         User?            @relation(fields: [engineerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  serviceReference ServiceReference @relation(fields: [serviceReferenceId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  submissions      JobSubmission[]
+
+  @@unique([serviceReferenceId], where: raw("status = 'pending' OR status = 'assigned'"), map: "installation_job_service_reference_id_open_unique")
+  @@index([engineerId, status, scheduledFor], map: "installation_job_engineer_id_status_scheduled_for_index")
+  @@index([branchId, status, scheduledFor, id], map: "installation_job_branch_id_status_scheduled_for_id_index")
+  @@index([customerId], map: "installation_job_customer_id_index")
+  @@index([serviceReferenceId], map: "installation_job_service_reference_id_index")
+  @@map("installation_jobs")
+}
+
+enum JobStatus {
+  PENDING   @map("pending")
+  ASSIGNED  @map("assigned")
+  COMPLETED @map("completed")
+  CANCELLED @map("cancelled")
+}

@@ -10,8 +10,9 @@ model ServiceReference {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  invoices Invoice[]
+  customer         Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoices         Invoice[]
+  installationJobs InstallationJob[]
 
   @@unique([customerId, code], map: "service_reference_customer_id_code_unique")
   @@unique([id, customerId], map: "service_reference_id_customer_id_unique")

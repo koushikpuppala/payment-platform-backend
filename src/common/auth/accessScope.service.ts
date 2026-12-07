@@ -27,6 +27,20 @@ export class AccessScopeService {
 		return this.scope(auth)
 	}
 
+	/** The `where` part that limits an installation job query to what the caller may see (staff: their branches). */
+	async jobWhere(auth: AuthContext): Promise<Prisma.InstallationJobWhereInput> {
+		return this.scope(auth)
+	}
+
+	/** Whether the caller may work in this branch: admin any, staff their own branches, nobody else. */
+	async canUseBranch(auth: AuthContext, branchId: string): Promise<boolean> {
+		if (auth.role === 'admin') return true
+
+		if (auth.role !== 'staff') return false
+
+		return (await this.db.userBranch.count({ where: { userId: auth.userId, branchId } })) > 0
+	}
+
 	private async scope(auth: AuthContext): Promise<ScopeFilter> {
 		if (auth.role === 'admin') return {}
 

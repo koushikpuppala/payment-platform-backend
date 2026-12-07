@@ -76,6 +76,26 @@
 				],
 				"type": "object"
 			},
+			"AssignInstallationJobRequest": {
+				"properties": {
+					"engineerId": {
+						"description": "A staff user of the same branch.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"version": {
+						"description": "The job version you last saw.",
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"version",
+					"engineerId"
+				],
+				"type": "object"
+			},
 			"AttemptStatus": {
 				"enum": [
 					"CREATED",
@@ -473,6 +493,25 @@
 				],
 				"type": "object"
 			},
+			"CancelInstallationJobRequest": {
+				"properties": {
+					"reason": {
+						"maxLength": 500,
+						"minLength": 3,
+						"type": "string"
+					},
+					"version": {
+						"description": "The job version you last saw.",
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"version",
+					"reason"
+				],
+				"type": "object"
+			},
 			"ChangePasswordRequest": {
 				"properties": {
 					"currentPassword": {
@@ -514,6 +553,89 @@
 				"required": [
 					"code",
 					"name"
+				],
+				"type": "object"
+			},
+			"CreateInstallationJobRequest": {
+				"properties": {
+					"branchId": {
+						"description": "The branch that runs the visit. Staff may use only their own branches.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"notes": {
+						"maxLength": 2000,
+						"type": "string"
+					},
+					"scheduledFor": {
+						"format": "date-time",
+						"type": "string"
+					},
+					"serviceReferenceId": {
+						"description": "The customer service this visit installs.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					}
+				},
+				"required": [
+					"serviceReferenceId",
+					"branchId"
+				],
+				"type": "object"
+			},
+			"CreateJobSubmissionRequest": {
+				"properties": {
+					"baseVersion": {
+						"description": "The job version the device loaded.",
+						"minimum": 1,
+						"type": "integer"
+					},
+					"clientSubmissionId": {
+						"description": "Made once by the device for this completion and reused on every retry.",
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"completedOnDeviceAt": {
+						"description": "The device clock. Informational only.",
+						"format": "date-time",
+						"type": "string"
+					},
+					"devices": {
+						"items": {
+							"$ref": "#/components/schemas/SubmissionDevice"
+						},
+						"maxItems": 50,
+						"type": "array"
+					},
+					"evidence": {
+						"items": {
+							"$ref": "#/components/schemas/SubmissionEvidence"
+						},
+						"maxItems": 50,
+						"type": "array"
+					},
+					"materials": {
+						"items": {
+							"$ref": "#/components/schemas/SubmissionMaterial"
+						},
+						"maxItems": 50,
+						"type": "array"
+					},
+					"notes": {
+						"maxLength": 2000,
+						"type": "string"
+					}
+				},
+				"required": [
+					"clientSubmissionId",
+					"baseVersion",
+					"completedOnDeviceAt",
+					"devices",
+					"materials",
+					"evidence"
 				],
 				"type": "object"
 			},
@@ -632,6 +754,11 @@
 					"INVOICE_NOT_PAYABLE",
 					"EMAIL_ALREADY_VERIFIED",
 					"BRANCH_INACTIVE",
+					"VERSION_CONFLICT",
+					"JOB_CHANGED",
+					"JOB_ALREADY_COMPLETED",
+					"JOB_NOT_OPEN",
+					"DEVICE_ALREADY_INSTALLED",
 					"PAYLOAD_TOO_LARGE",
 					"UNSUPPORTED_MEDIA_TYPE",
 					"UNPROCESSABLE",
@@ -703,6 +830,14 @@
 					"endpoint"
 				],
 				"type": "object"
+			},
+			"EvidenceKind": {
+				"enum": [
+					"PHOTO",
+					"SIGNATURE",
+					"SPEED_TEST"
+				],
+				"type": "string"
 			},
 			"FieldError": {
 				"properties": {
@@ -962,6 +1097,190 @@
 					"statusCode",
 					"timestamp",
 					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"InstallationJob": {
+				"properties": {
+					"branchId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"cancelReason": {
+						"example": "Customer moved away",
+						"nullable": true,
+						"type": "string"
+					},
+					"cancelledAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"completedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"createdAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"customerId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"engineerId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"nullable": true,
+						"type": "string"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"notes": {
+						"example": "Second floor, call before arriving",
+						"nullable": true,
+						"type": "string"
+					},
+					"scheduledFor": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"serviceReferenceId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/JobStatus"
+							}
+						]
+					},
+					"updatedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"version": {
+						"description": "Goes up by one on every office change. Send it back with a change or a completion.",
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"id",
+					"serviceReferenceId",
+					"customerId",
+					"branchId",
+					"engineerId",
+					"status",
+					"scheduledFor",
+					"notes",
+					"version",
+					"completedAt",
+					"cancelledAt",
+					"cancelReason",
+					"createdAt",
+					"updatedAt"
+				],
+				"type": "object"
+			},
+			"InstallationJobEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/InstallationJob"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"InstallationJobPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/InstallationJob"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
 					"result"
 				],
 				"type": "object"
@@ -1239,6 +1558,335 @@
 				],
 				"type": "object"
 			},
+			"JobEvidence": {
+				"properties": {
+					"kind": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/EvidenceKind"
+							}
+						]
+					},
+					"sha256": {
+						"type": "string"
+					},
+					"storageKey": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"storageKey",
+					"sha256"
+				],
+				"type": "object"
+			},
+			"JobMaterial": {
+				"properties": {
+					"installed": {
+						"description": "True once the submission was accepted.",
+						"type": "boolean"
+					},
+					"kind": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/MaterialKind"
+							}
+						]
+					},
+					"quantity": {
+						"type": "integer"
+					},
+					"serialNumber": {
+						"nullable": true,
+						"type": "string"
+					},
+					"sku": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"sku",
+					"serialNumber",
+					"quantity",
+					"installed"
+				],
+				"type": "object"
+			},
+			"JobStatus": {
+				"enum": [
+					"PENDING",
+					"ASSIGNED",
+					"COMPLETED",
+					"CANCELLED"
+				],
+				"type": "string"
+			},
+			"JobSubmission": {
+				"properties": {
+					"baseVersion": {
+						"type": "integer"
+					},
+					"clientSubmissionId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"completedOnDeviceAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"conflictReason": {
+						"nullable": true,
+						"type": "string"
+					},
+					"engineerId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"evidence": {
+						"items": {
+							"$ref": "#/components/schemas/JobEvidence"
+						},
+						"type": "array"
+					},
+					"id": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"jobId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					},
+					"materials": {
+						"items": {
+							"$ref": "#/components/schemas/JobMaterial"
+						},
+						"type": "array"
+					},
+					"notes": {
+						"nullable": true,
+						"type": "string"
+					},
+					"outcome": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/SubmissionOutcome"
+							}
+						]
+					},
+					"receivedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					},
+					"resolutionNote": {
+						"nullable": true,
+						"type": "string"
+					},
+					"resolvedAt": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"nullable": true,
+						"type": "string"
+					},
+					"resolvedBy": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"nullable": true,
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"jobId",
+					"clientSubmissionId",
+					"engineerId",
+					"baseVersion",
+					"outcome",
+					"conflictReason",
+					"completedOnDeviceAt",
+					"receivedAt",
+					"resolvedBy",
+					"resolvedAt",
+					"resolutionNote",
+					"notes",
+					"materials",
+					"evidence"
+				],
+				"type": "object"
+			},
+			"JobSubmissionEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/JobSubmission"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
+			"JobSubmissionPageEnvelope": {
+				"properties": {
+					"count": {
+						"description": "Equals `pagination.total`.",
+						"example": 20,
+						"type": "integer"
+					},
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/PaginationMeta"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"items": {
+							"$ref": "#/components/schemas/JobSubmission"
+						},
+						"type": "array"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"count",
+					"pagination",
+					"result"
+				],
+				"type": "object"
+			},
+			"JobSubmissionResult": {
+				"properties": {
+					"jobStatus": {
+						"enum": [
+							"pending",
+							"assigned",
+							"completed",
+							"cancelled"
+						],
+						"type": "string"
+					},
+					"reason": {
+						"description": "Why it is held, when `status` is `needs_review`.",
+						"nullable": true,
+						"type": "string"
+					},
+					"replayed": {
+						"description": "True when this is the stored answer of an earlier request.",
+						"type": "boolean"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/SubmissionOutcome"
+							}
+						]
+					},
+					"submissionId": {
+						"example": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10",
+						"format": "uuid",
+						"type": "string"
+					}
+				},
+				"required": [
+					"submissionId",
+					"status",
+					"jobStatus",
+					"reason",
+					"replayed"
+				],
+				"type": "object"
+			},
+			"JobSubmissionResultEnvelope": {
+				"properties": {
+					"endpoint": {
+						"example": "GET /api/v1/audit-logs",
+						"type": "string"
+					},
+					"message": {
+						"example": "Audit logs fetched successfully.",
+						"type": "string"
+					},
+					"requestId": {
+						"description": "Also sent as the `x-request-id` header.",
+						"example": "Xk2p9f0aLq",
+						"type": "string"
+					},
+					"result": {
+						"$ref": "#/components/schemas/JobSubmissionResult"
+					},
+					"statusCode": {
+						"example": 200,
+						"type": "integer"
+					},
+					"timestamp": {
+						"example": "2026-12-05T10:00:00.000Z",
+						"format": "date-time",
+						"type": "string"
+					}
+				},
+				"required": [
+					"message",
+					"statusCode",
+					"timestamp",
+					"endpoint",
+					"result"
+				],
+				"type": "object"
+			},
 			"LoginRequest": {
 				"properties": {
 					"email": {
@@ -1398,6 +2046,13 @@
 					"result"
 				],
 				"type": "object"
+			},
+			"MaterialKind": {
+				"enum": [
+					"DEVICE",
+					"MATERIAL"
+				],
+				"type": "string"
 			},
 			"Money": {
 				"properties": {
@@ -2552,6 +3207,27 @@
 				],
 				"type": "object"
 			},
+			"ResolveJobSubmissionRequest": {
+				"properties": {
+					"decision": {
+						"enum": [
+							"accept",
+							"reject"
+						],
+						"type": "string"
+					},
+					"note": {
+						"maxLength": 500,
+						"minLength": 3,
+						"type": "string"
+					}
+				},
+				"required": [
+					"decision",
+					"note"
+				],
+				"type": "object"
+			},
 			"ReviewAttempt": {
 				"properties": {
 					"attemptNumber": {
@@ -2734,6 +3410,82 @@
 				],
 				"type": "object"
 			},
+			"SubmissionDevice": {
+				"properties": {
+					"serialNumber": {
+						"description": "Installed at one place at a time.",
+						"example": "SN-0001",
+						"maxLength": 128,
+						"type": "string"
+					},
+					"sku": {
+						"example": "ONT-1",
+						"maxLength": 64,
+						"type": "string"
+					}
+				},
+				"required": [
+					"sku",
+					"serialNumber"
+				],
+				"type": "object"
+			},
+			"SubmissionEvidence": {
+				"properties": {
+					"kind": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/EvidenceKind"
+							}
+						]
+					},
+					"sha256": {
+						"description": "SHA-256 of the file, 64 lowercase hex characters.",
+						"example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"type": "string"
+					},
+					"storageKey": {
+						"description": "Must start with `jobs/<job id>/`.",
+						"example": "jobs/0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10/a1.jpg",
+						"maxLength": 300,
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"storageKey",
+					"sha256"
+				],
+				"type": "object"
+			},
+			"SubmissionMaterial": {
+				"properties": {
+					"quantity": {
+						"example": 30,
+						"maximum": 100000,
+						"minimum": 1,
+						"type": "integer"
+					},
+					"sku": {
+						"example": "CABLE-CAT6",
+						"maxLength": 64,
+						"type": "string"
+					}
+				},
+				"required": [
+					"sku",
+					"quantity"
+				],
+				"type": "object"
+			},
+			"SubmissionOutcome": {
+				"enum": [
+					"ACCEPTED",
+					"NEEDS_REVIEW",
+					"REJECTED"
+				],
+				"type": "string"
+			},
 			"TokenRequest": {
 				"properties": {
 					"token": {
@@ -2775,6 +3527,27 @@
 				"required": [
 					"enabled",
 					"weight"
+				],
+				"type": "object"
+			},
+			"UpdateInstallationJobRequest": {
+				"properties": {
+					"notes": {
+						"maxLength": 2000,
+						"type": "string"
+					},
+					"scheduledFor": {
+						"format": "date-time",
+						"type": "string"
+					},
+					"version": {
+						"description": "The job version you last saw.",
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"required": [
+					"version"
 				],
 				"type": "object"
 			},
@@ -4727,6 +5500,1032 @@
 				"summary": "Switch a gateway on or off and set its weight",
 				"tags": [
 					"Gateways"
+				]
+			}
+		},
+		"/api/v1/installation-jobs": {
+			"get": {
+				"description": "The jobs of the caller's branches. `needsReview=true` lists the jobs that have a held submission waiting for an office decision.",
+				"operationId": "InstallationJob_list",
+				"parameters": [
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "scheduledFor",
+							"enum": [
+								"scheduledFor",
+								"createdAt",
+								"status",
+								"-scheduledFor",
+								"-createdAt",
+								"-status"
+							],
+							"type": "string"
+						}
+					},
+					{
+						"in": "query",
+						"name": "status",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/JobStatus"
+						}
+					},
+					{
+						"in": "query",
+						"name": "engineerId",
+						"required": false,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"description": "Admin only: staff are limited to their own branches anyway.",
+						"in": "query",
+						"name": "branchId",
+						"required": false,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"description": "Only jobs that have a held submission waiting for an office decision.",
+						"in": "query",
+						"name": "needsReview",
+						"required": false,
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "List installation jobs",
+				"tags": [
+					"Installation jobs"
+				],
+				"x-paginated": true
+			},
+			"post": {
+				"description": "One job in flight (`PENDING` or `ASSIGNED`) per service reference: a second one answers 409 `JOB_NOT_OPEN`. Staff may use only their own branches.",
+				"operationId": "InstallationJob_create",
+				"parameters": [],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CreateInstallationJobRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Create an installation job for a service",
+				"tags": [
+					"Installation jobs"
+				]
+			}
+		},
+		"/api/v1/installation-jobs/{id}": {
+			"get": {
+				"description": "The app keeps its `version` as `baseVersion` for the completion.",
+				"operationId": "InstallationJob_get",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Get one installation job",
+				"tags": [
+					"Installation jobs"
+				]
+			},
+			"patch": {
+				"description": "Bumps the version. Send the `version` you last saw. A stale version answers 409 `VERSION_CONFLICT`, a job that is no longer open answers 409 `JOB_NOT_OPEN`.",
+				"operationId": "InstallationJob_update",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UpdateInstallationJobRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Change the schedule or notes of a job",
+				"tags": [
+					"Installation jobs"
+				]
+			}
+		},
+		"/api/v1/installation-jobs/{id}/assign": {
+			"post": {
+				"description": "The engineer is an active staff user of the job's branch. Send the `version` you last saw. A stale version answers 409 `VERSION_CONFLICT`, a job that is no longer open answers 409 `JOB_NOT_OPEN`.",
+				"operationId": "InstallationJob_assign",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AssignInstallationJobRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Assign a job to an engineer",
+				"tags": [
+					"Installation jobs"
+				]
+			}
+		},
+		"/api/v1/installation-jobs/{id}/cancel": {
+			"post": {
+				"description": "Needs a reason. Bumps the version. Send the `version` you last saw. A stale version answers 409 `VERSION_CONFLICT`, a job that is no longer open answers 409 `JOB_NOT_OPEN`.",
+				"operationId": "InstallationJob_cancel",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CancelInstallationJobRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/InstallationJobEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Cancel a job",
+				"tags": [
+					"Installation jobs"
+				]
+			}
+		},
+		"/api/v1/installation-jobs/{id}/submissions": {
+			"get": {
+				"description": "Newest first, with the devices, materials and evidence each one reports.",
+				"operationId": "InstallationJob_listSubmissions",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"description": "Which page, from 1.",
+						"in": "query",
+						"name": "page",
+						"required": false,
+						"schema": {
+							"default": 1,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"description": "Rows per page. Above the maximum is refused with 400, never clamped.",
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "sort",
+						"required": false,
+						"schema": {
+							"default": "-receivedAt",
+							"enum": [
+								"receivedAt",
+								"-receivedAt"
+							],
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/JobSubmissionPageEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "List the submissions of a job",
+				"tags": [
+					"Installation jobs"
+				],
+				"x-paginated": true
+			},
+			"post": {
+				"description": "A new accepted submission answers 201 and completes the job. The same `clientSubmissionId` again answers 200 with the stored answer and changes nothing. If the job was cancelled, reassigned or edited since `baseVersion`, answers 409 `JOB_CHANGED`; if another submission already completed it, 409 `JOB_ALREADY_COMPLETED`. In both cases the submission and its evidence are kept as `NEEDS_REVIEW` (repeat the call or read the job submissions to see it) and the job is untouched. A device serial number already installed elsewhere answers 409 `DEVICE_ALREADY_INSTALLED` and records nothing. An unknown evidence key or a duplicate answers 422. A job assigned to someone else answers 404.",
+				"operationId": "InstallationJob_submit",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CreateJobSubmissionRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The stored answer of an earlier request with the same `clientSubmissionId`."
+					},
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/JobSubmissionResultEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Complete a job (safe to repeat, safe to send late)",
+				"tags": [
+					"Installation jobs"
+				]
+			}
+		},
+		"/api/v1/installation-jobs/{id}/submissions/{submissionId}/resolve": {
+			"post": {
+				"description": "`accept` completes the job from the held submission and marks its devices installed, and is allowed only while the job is still open (409 `JOB_ALREADY_COMPLETED` or `JOB_NOT_OPEN` otherwise). `reject` closes it. A submission that is not held answers 409. Audited.",
+				"operationId": "InstallationJob_resolve",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "path",
+						"name": "submissionId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ResolveJobSubmissionRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/JobSubmissionEnvelope"
+								}
+							}
+						},
+						"description": "Success."
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The request failed validation."
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The API key is missing or wrong, or the bearer token is missing, expired or no longer valid."
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "The caller is not allowed to do this."
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Too many requests.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before trying again.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						},
+						"description": "Unexpected failure. The text is always `Internal Server Error`."
+					}
+				},
+				"security": [
+					{
+						"bearer": [],
+						"x-api-key": []
+					}
+				],
+				"summary": "Accept or reject a held submission",
+				"tags": [
+					"Installation jobs"
 				]
 			}
 		},

@@ -1,0 +1,44 @@
+// Every attempt to complete a job, accepted or not. `clientSubmissionId` is made by the device once per completion and
+// reused on every retry, so a repeated upload finds the first answer instead of completing the job twice.
+//
+// `outcome`: `accepted` completed the job, `needs_review` was held because the job changed or was already completed
+// (the reason is stored and nothing else was touched), `rejected` is a held submission an office user turned down.
+// The partial unique index allows only one accepted submission per job.
+// CHECKs (hand written in the `installation_jobs` migration): base_version > 0, needs_review needs a reason, resolved_by
+// and resolved_at are set together.
+model JobSubmission {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  jobId               String            @map("job_id") @db.Uuid
+  clientSubmissionId  String            @map("client_submission_id") @db.Uuid
+  engineerId          String            @map("engineer_id") @db.Uuid
+  baseVersion         Int               @map("base_version")
+  completedOnDeviceAt DateTime          @map("completed_on_device_at") @db.Timestamptz(3)
+  outcome             SubmissionOutcome
+  conflictReason      String?           @map("conflict_reason")
+  resolvedBy          String?           @map("resolved_by") @db.Uuid
+  resolvedAt          DateTime?         @map("resolved_at") @db.Timestamptz(3)
+  resolutionNote      String?           @map("resolution_note")
+  notes               String?
+
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  job       InstallationJob @relation(fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  engineer  User            @relation("SubmissionEngineer", fields: [engineerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resolver  User?           @relation("SubmissionResolver", fields: [resolvedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  materials JobMaterial[]
+  evidence  JobEvidence[]
+
+  @@unique([clientSubmissionId], map: "job_submission_client_submission_id_unique")
+  @@unique([jobId], where: raw("outcome = 'accepted'"), map: "job_submission_job_id_accepted_unique")
+  @@index([jobId, receivedAt], map: "job_submission_job_id_received_at_index")
+  @@index([engineerId], map: "job_submission_engineer_id_index")
+  @@index([receivedAt], where: raw("outcome = 'needs_review'"), map: "job_submission_review_index")
+  @@map("job_submissions")
+}
+
+enum SubmissionOutcome {
+  ACCEPTED     @map("accepted")
+  NEEDS_REVIEW @map("needs_review")
+  REJECTED     @map("rejected")
+}
