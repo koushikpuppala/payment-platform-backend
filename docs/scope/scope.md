@@ -362,7 +362,7 @@ READMEs, the architecture, payment sequence and ER diagrams as editable Mermaid,
 ### 26. Quality review and handover · done
 Review payment correctness, authorization, database constraints, gateway failure handling, logs, responsive UI, Docker and CI, then record known limitations and what is left.
 **Done when:** the review findings are fixed or listed as known limitations, and the handover note is in both repos.
-- [x] Review it: `/check review quality review and handover` (see [docs/guides/quality-review-and-handover.md](../guides/quality-review-and-handover.md))
+- [x] Review it: `/check review quality review and handover`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
