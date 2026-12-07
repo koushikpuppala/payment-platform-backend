@@ -1,27 +1,31 @@
 sequenceDiagram
   autonumber
   actor Eng as Field engineer
-  participant App as Field app (offline queue)
+  participant App as Staff job screen (browser)
   participant API as API
   participant DB as PostgreSQL
   actor Staff as Office user
 
-  Note over App: no signal, job loaded earlier at version 3
-  Eng->>App: complete installation, add materials and photos
-  App->>App: queue submission with client_submission_id and base_version 3
-  Staff->>API: PATCH job (reschedule or cancel), version 3 becomes 4
-  Note over App: signal returns
-  App->>API: upload photos with signed URLs
-  App->>API: POST /installation-jobs/{id}/submissions
-  API->>DB: lock job row, look up client_submission_id
+  Note over App: job loaded at version 3
+  Eng->>App: enter devices, materials and notes
+  App->>App: save in the browser with clientSubmissionId and baseVersion 3
+  Staff->>API: edit, reassign or cancel the job, version 3 becomes 4
+  Note over App: no signal, the work stays saved
+  App->>API: back online or Send now: POST /installation-jobs/{id}/submissions
+  API->>DB: lock job row, look up clientSubmissionId
   alt same submission id seen before
     DB-->>API: stored result
-    API-->>App: 200 same answer, nothing changes
-  else job is cancelled, reassigned or version moved on
-    API->>DB: store submission as needs_review, keep the evidence, job unchanged
-    API-->>App: 409 JOB_CHANGED with the current job
-    Staff->>API: accept or reject the held submission, audited
+    API-->>App: 200 stored answer, nothing changes
+  else job cancelled, reassigned or edited
+    API->>DB: store as needs_review with the reason, job unchanged
+    API-->>App: 409 JOB_CHANGED
+  else job already completed
+    API->>DB: store as needs_review, job unchanged
+    API-->>App: 409 JOB_ALREADY_COMPLETED
+  else device serial number installed elsewhere
+    API-->>App: 409 DEVICE_ALREADY_INSTALLED, nothing stored
   else job still open at the same version
-    API->>DB: store submission accepted, complete job, set installation_verified_at
+    API->>DB: store as accepted, complete the job, write audit rows
     API-->>App: 201
   end
+  Staff->>API: later, accept or reject a held submission, audited
