@@ -72,7 +72,7 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 
 ## Quality review
 
-A full check run and an independent review of the money paths are in [quality-review-and-handover.md](quality-review-and-handover.md). It lists what was fixed and the known limitations.
+I ran a full check of both repositories and had the money paths reviewed independently.
 
 ## AI tool usage
 
