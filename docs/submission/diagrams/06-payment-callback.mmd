@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  participant GW as Payment provider
+  participant API as Webhook route
+  participant DB as PostgreSQL
+
+  GW->>API: POST webhook (signed body)
+  API->>API: verify signature on the exact bytes, else 400 and nothing stored
+  API->>DB: begin
+  API->>DB: insert event, unique on gateway and provider event id (or signed body hash)
+  alt duplicate delivery
+    DB-->>API: unique violation, nothing applied twice
+    API-->>GW: 200 duplicate
+  else first delivery
+    API->>DB: lock invoice, payment, allocation, attempt in the fixed order
+    API->>DB: check amount and currency, mark paid, allocate within the amount due
+    API->>DB: audit rows, commit
+    API-->>GW: 200
+  end
+  Note over GW,DB: late success after expiry recovers a failed payment, a second success is kept as excess

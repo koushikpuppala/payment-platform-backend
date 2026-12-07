@@ -1,0 +1,49 @@
+flowchart LR
+  subgraph Clients
+    Ops[Operations panel<br/>web, office staff and admin]
+    Field[Field app<br/>mobile PWA, engineers<br/>local queue and cache]
+    Portal[Customer portal<br/>web]
+  end
+
+  subgraph Edge
+    Next[Web server<br/>sessions, forms, no business rules]
+    CDN[CDN and TLS]
+  end
+
+  subgraph API[Modular monolith API]
+    Auth[auth and permissions<br/>roles, branch scope]
+    Cust[customers and addresses]
+    Plans[plans and price versions]
+    Svc[services<br/>terms, activation rules]
+    Jobs[installation jobs<br/>assign, complete, sync]
+    Pay[invoices and payments<br/>webhooks, allocation, refunds]
+    Support[support tickets]
+    Audit[audit log]
+    Outbox[outbox and worker<br/>same process, own process later]
+  end
+
+  PG[(PostgreSQL<br/>primary and read replica)]
+  Redis[(Redis<br/>cache and rate limits)]
+  Files[(Object storage<br/>photos, signatures<br/>private, signed URLs)]
+  Queue[[Outbox table<br/>jobs and retries]]
+
+  subgraph External
+    Gate[Payment providers<br/>Stripe, Razorpay, Cashfree]
+    Mail[Email and SMS]
+    Obs[Logs, metrics, alerts]
+  end
+
+  Portal --> CDN --> Next
+  Ops --> CDN
+  Field -->|HTTPS, batched sync| CDN
+  Next -->|service key and bearer| API
+  CDN -->|API traffic| API
+  API --> PG
+  API --> Redis
+  API -->|upload by signed URL| Files
+  Outbox --> Queue
+  Queue --> PG
+  Outbox -->|retry with backoff| Mail
+  Outbox -->|reconcile, refunds| Gate
+  Gate -->|signed webhook| API
+  API --> Obs

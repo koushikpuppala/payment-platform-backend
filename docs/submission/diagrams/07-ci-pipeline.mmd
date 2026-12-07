@@ -1,0 +1,37 @@
+flowchart LR
+  PR[Pull request] --> Title[PR title check<br/>conventional commit]
+  PR --> Detect[Detect code changes]
+  Detect -->|code changed| Unit
+  Detect -->|code changed| Integ
+  Detect -->|code changed| Docker
+
+  subgraph Unit[Lint, types, build and unit tests]
+    direction TB
+    U1[Biome lint and format] --> U2[Type check<br/>source, specs, tests] --> U3[Build] --> U4[Unit tests] --> U5[OpenAPI file is up to date]
+  end
+
+  subgraph Integ[API tests]
+    direction TB
+    I1[Start PostgreSQL and Redis] --> I2[Apply migrations] --> I3[Schema files match migrations] --> I4[API tests<br/>real database]
+  end
+
+  subgraph Docker[Docker]
+    direction TB
+    D1[Build the image] --> D2[Compose file is valid]
+  end
+
+  PR --> Sec
+  subgraph Sec[Security]
+    direction TB
+    S1[pnpm audit, production dependencies] --> S2[Secret scan, files and new commits]
+  end
+  PR --> Scan[CodeQL and dependency review]
+
+  Unit --> Gate{All required checks green?}
+  Integ --> Gate
+  Docker --> Gate
+  Sec --> Gate
+  Scan --> Gate
+  Title --> Gate
+  Gate -->|yes| Merge[Merge to master]
+  Merge --> Deploy[Deploy, outline only, not automated in this repository:<br/>migrate, then roll the new image<br/>health check gates traffic]

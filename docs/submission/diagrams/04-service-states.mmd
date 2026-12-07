@@ -1,0 +1,17 @@
+stateDiagram-v2
+  [*] --> pending_installation: service sold
+  pending_installation --> ready_to_activate: installation verified and payment verified
+  pending_installation --> active: approved override only
+  ready_to_activate --> active: activation (same transaction as the check)
+  pending_installation --> cancelled: office cancels
+  ready_to_activate --> cancelled: office cancels
+  active --> suspended: non payment or request
+  suspended --> active: reinstated
+  active --> terminated: customer ends service
+  suspended --> terminated
+  cancelled --> [*]
+  terminated --> [*]
+  note right of active
+    Database check: active needs both
+    verifications, or an override row.
+  end note
