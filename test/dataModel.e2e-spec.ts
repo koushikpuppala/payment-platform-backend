@@ -1078,6 +1078,17 @@ describe('row level CHECKs (AC-7)', () => {
 			'invoices_allocated_minor_check',
 			'invoices_credited_minor_check',
 			'invoices_allocated_credited_within_total_check',
+			// The installation job CHECKs are proven in test/installationSchema.e2e-spec.ts.
+			'installation_jobs_version_positive',
+			'installation_jobs_completed_has_time',
+			'installation_jobs_cancelled_has_reason',
+			'installation_jobs_assigned_has_engineer',
+			'job_submissions_base_version_positive',
+			'job_submissions_review_has_reason',
+			'job_submissions_resolved_together',
+			'job_materials_quantity_positive',
+			'job_materials_device_has_serial',
+			'job_evidence_sha256_hex',
 		])
 		const missing = result.rows.map(row => String(row.conname)).filter(name => !covered.has(name))
 
@@ -1192,8 +1203,9 @@ describe('column types (AC-9)', () => {
 			 WHERE table_schema = 'public' AND column_name = 'status'`,
 		)
 
-		// invoices, payments, payment_attempts, refunds, outbox_events, idempotency_keys, gateway_health, users
-		expect(result.rows.length).toBe(8)
+		// invoices, payments, payment_attempts, refunds, outbox_events, idempotency_keys, gateway_health, users,
+		// installation_jobs
+		expect(result.rows.length).toBe(9)
 		expect(
 			result.rows.filter(row => row.data_type !== 'USER-DEFINED' || row.column_default === null),
 		).toEqual([])
@@ -1607,6 +1619,7 @@ describe('defaults and enum labels (AC-9)', () => {
 			'idempotency_keys.status': `'completed'::"IdempotencyStatus"`,
 			'gateway_health.status': `'healthy'::"GatewayHealthStatus"`,
 			'users.status': `'active'::"UserStatus"`,
+			'installation_jobs.status': `'pending'::"JobStatus"`,
 		})
 	})
 
@@ -1648,6 +1661,10 @@ describe('defaults and enum labels (AC-9)', () => {
 				'user_status_change',
 			],
 			Currency: ['INR', 'USD'],
+			JobStatus: ['pending', 'assigned', 'completed', 'cancelled'],
+			SubmissionOutcome: ['accepted', 'needs_review', 'rejected'],
+			MaterialKind: ['device', 'material'],
+			EvidenceKind: ['photo', 'signature', 'speed_test'],
 			Gateway: ['stripe', 'razorpay', 'cashfree'],
 			UserStatus: ['active', 'suspended'],
 			UserTokenType: ['email_verification', 'password_reset'],

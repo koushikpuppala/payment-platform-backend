@@ -17,6 +17,7 @@ model Customer {
   serviceReferences ServiceReference[]
   invoices          Invoice[]
   payments          Payment[]
+  installationJobs  InstallationJob[]
 
   @@unique([userId], map: "customer_user_id_unique")
   @@map("customers")

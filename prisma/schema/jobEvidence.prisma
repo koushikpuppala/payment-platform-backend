@@ -1,0 +1,24 @@
+// A file the engineer says proves the work: a photo, a signature or a speed test. Only the storage key and the hash are
+// kept (the file lives in private storage, uploaded straight to it). Unique per submission and key, so a repeated
+// upload of the same file adds nothing.
+// CHECK (hand written in the `installation_jobs` migration): sha256 is 64 lowercase hex characters.
+model JobEvidence {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  submissionId String       @map("submission_id") @db.Uuid
+  kind         EvidenceKind
+  storageKey   String       @map("storage_key")
+  sha256       String       @db.Char(64)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission JobSubmission @relation(fields: [submissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([submissionId, storageKey], map: "job_evidence_submission_id_storage_key_unique")
+  @@map("job_evidence")
+}
+
+enum EvidenceKind {
+  PHOTO      @map("photo")
+  SIGNATURE  @map("signature")
+  SPEED_TEST @map("speed_test")
+}

@@ -13,13 +13,16 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  role                  Role             @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role                  Role              @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   userBranches          UserBranch[]
   sessions              Session[]
   userTokens            UserToken[]
   customer              Customer?
   idempotencyKeys       IdempotencyKey[]
   refundsRequested      Refund[]
+  installationJobs      InstallationJob[]
+  submissionsMade       JobSubmission[]   @relation("SubmissionEngineer")
+  submissionsResolved   JobSubmission[]   @relation("SubmissionResolver")
   gatewayConfigsUpdated GatewayConfig[]
 
   @@unique([email], map: "user_email_unique")

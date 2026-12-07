@@ -39,7 +39,7 @@ export type AuthContext = {
 	permissions: string[]
 }
 
-/** One of the nine permission keys (spec 0006 child 0004). */
+/** One of the permission keys (spec 0006 child 0004). */
 export type PermissionKey =
 	| 'invoices.read'
 	| 'payments.create'
@@ -50,6 +50,9 @@ export type PermissionKey =
 	| 'users.manage'
 	| 'branches.manage'
 	| 'audit.read'
+	| 'jobs.read'
+	| 'jobs.complete'
+	| 'jobs.manage'
 
 /** What a sign in, register or refresh hands back. `refreshToken` is null only in the grace answer of AC-9. */
 export type SessionTokens = {

@@ -21,13 +21,15 @@ The database layer for PostgreSQL: the schema (split into files) and the migrati
 
 ## Table map
 
-| Migration          | Tables                                                                                                |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `identity`         | roles, permissions, role_permissions, branches, users, user_branches, sessions, user_tokens           |
-| `billing`          | customers, service_references, invoices, invoice_items                                                |
-| `payments`         | payments, payment_attempts, payment_events, allocations, refunds, credit_notes, idempotency_keys      |
-| `operations`       | gateway_configs, gateway_health, outbox_events (and `audit_logs.created_at` becomes `timestamptz(3)`) |
-| `refund_integrity` | no new table: `refunds.allocation_id`, two CHECKs and two triggers (see below)                        |
+| Migration                  | Tables                                                                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identity`                 | roles, permissions, role_permissions, branches, users, user_branches, sessions, user_tokens                                                                                                                          |
+| `billing`                  | customers, service_references, invoices, invoice_items                                                                                                                                                               |
+| `payments`                 | payments, payment_attempts, payment_events, allocations, refunds, credit_notes, idempotency_keys                                                                                                                     |
+| `operations`               | gateway_configs, gateway_health, outbox_events (and `audit_logs.created_at` becomes `timestamptz(3)`)                                                                                                                |
+| `refund_integrity`         | no new table: `refunds.allocation_id`, two CHECKs and two triggers (see below)                                                                                                                                       |
+| `installation_jobs`        | installation_jobs, job_submissions, job_materials, job_evidence (Option B, ten CHECKs, partial unique indexes: one open job per service reference, one accepted submission per job, one installed device per serial) |
+| `installation_job_indexes` | two plain indexes on foreign key columns the guard test requires                                                                                                                                                     |
 
 Relationships: a user has one customer. An invoice has many payments, but at most one live one (`pending` or `failed`). A payment has many attempts, at most one in flight (`created` or `pending`). A refund belongs to one succeeded attempt and has at most one credit note. A refund that reverses allocation names that allocation (`refunds.allocation_id`, a composite key to the payment's own allocation). Excess refunds (`reason = excess_collection`) name none and issue no credit note.
 

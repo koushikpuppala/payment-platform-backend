@@ -181,21 +181,19 @@ The only way an existing service's price or benefits change. Needs `services.cha
 
 ---
 
-## Installation jobs (designed, Option B)
+## Installation jobs (built, Option B)
 
-Permissions `jobs.read`, `jobs.assign`, `jobs.update`, `jobs.complete`, `jobs.resolve`. An engineer sees only jobs assigned to them, in branches they belong to.
+Permissions `jobs.read`, `jobs.complete`, `jobs.manage`. In this build an engineer is a `staff` user of the branch (there is no separate `engineer` role yet), so the office and the engineers share the branch scope: a job outside the caller's branches answers 404. Completing a job needs the caller to be the engineer it is assigned to. Every route is in [openapi.json](../../openapi.json). Enum values are upper case, like the rest of the API (`PHOTO`, `NEEDS_REVIEW`).
 
-### `GET /installation-jobs`
+What differs from the first design text: the evidence upload route (`POST /uploads`) and the batch route (`POST /sync/submissions`) are not built, a held submission answers `409` with the reason in the message (repeat the same call, or list the job's submissions, to see it), and `service` status is not touched because the service module is not coded.
 
-Query: `status`, `engineerId`, `date` (the scheduled day), `branchId` (admin), `needsReview=true`, `page`, `limit`, `sort`. An engineer's call always adds `engineerId = me`. The field app caches the day's jobs, each with its `version`.
+### `POST /installation-jobs`  ·  `GET /installation-jobs`  ·  `GET /installation-jobs/{id}`
+
+Create takes `serviceReferenceId`, `branchId`, optional `scheduledFor` and `notes`. A service has at most one job in flight (`PENDING` or `ASSIGNED`), and a second one answers `409 JOB_NOT_OPEN`. Staff may use only their own branches. The list takes `status`, `engineerId`, `branchId`, `needsReview=true`, `page`, `limit` and `sort`. The app keeps each job's `version` as `baseVersion` for the completion.
 
 ### `POST /installation-jobs/{id}/assign`  ·  `PATCH /installation-jobs/{id}`  ·  `POST /installation-jobs/{id}/cancel`
 
-Each takes the `version` the caller saw, bumps it, and answers `409 VERSION_CONFLICT` if stale. Cancel needs a `reason`. Every change is audited. Because every office change bumps the version, an engineer's offline completion made against the old version is always detected.
-
-### `POST /uploads`
-
-Asks for a signed upload URL for one evidence file: `{ "jobId", "kind": "photo|signature|speed_test", "contentType", "sizeBytes", "sha256" }`. Allowed types are images and the size limit is 10 MB. Returns `{ "uploadUrl", "storageKey", "expiresAt" }`. The file goes straight to private storage, never through the API. Uploads can be repeated: the key is derived from the hash.
+Each takes the `version` the caller saw. The row is locked, the version is checked, the change is applied, the version goes up by one, and an audit row is written in the same transaction. A stale version answers `409 VERSION_CONFLICT`. A job that is completed or cancelled answers `409 JOB_NOT_OPEN`. Assign needs an active staff user of the job's branch. Cancel needs a `reason`. Because every office change raises the version, an engineer's offline completion made against the old version is always noticed.
 
 ### `POST /installation-jobs/{id}/submissions`
 
@@ -204,30 +202,36 @@ The completion. Safe to repeat, safe to send late.
 ```json
 {
   "clientSubmissionId": "5f2f6c0e-0d6c-4c0a-9a9e-2c6b1b6a9f10",
-  "baseVersion": 3,
+  "baseVersion": 2,
   "completedOnDeviceAt": "2026-12-06T08:42:10Z",
   "devices": [ { "sku": "ONT-1", "serialNumber": "SN-0001" } ],
   "materials": [ { "sku": "CABLE-CAT6", "quantity": 30 } ],
-  "evidence": [ { "kind": "photo", "storageKey": "jobs/0192…/a1.jpg", "sha256": "…" } ],
+  "evidence": [ { "kind": "PHOTO", "storageKey": "jobs/0192f4c2.../a1.jpg", "sha256": "a1b2...64 hex characters" } ],
   "notes": "Router placed in living room"
 }
 ```
 
 | Case | Status | Result |
 | --- | --- | --- |
-| New submission, job open at `baseVersion` | `201` | `{ "status": "accepted", "jobStatus": "completed", "serviceStatus": "ready_to_activate" }` |
-| Same `clientSubmissionId` again | `200` | The stored answer. Nothing changes. |
-| Job cancelled, reassigned or edited since `baseVersion` | `409 JOB_CHANGED` | `{ "submissionId", "status": "needs_review", "reason", "currentJob": { … } }`. The submission and evidence are kept. |
-| Job already completed by another accepted submission | `409 JOB_ALREADY_COMPLETED` | Kept as `needs_review`. |
-| Device serial number already installed elsewhere | `409 CONFLICT` | Nothing recorded for that device. |
-| Evidence key unknown, hash mismatch or file too large | `422` | Nothing recorded. |
-| Caller is not the assigned engineer, or the job is in another branch | `404` | |
+| New submission, job open, assigned to the caller, at `baseVersion` | `201` | `{ "submissionId", "status": "ACCEPTED", "jobStatus": "completed", "replayed": false }`. The job completes and its version goes up. |
+| Same `clientSubmissionId` again | `200` | The stored answer with `"replayed": true`, whatever its outcome. Nothing changes. |
+| Job cancelled, reassigned or edited since `baseVersion` | `409 JOB_CHANGED` | Kept as `NEEDS_REVIEW` with the reason, evidence and devices stored, job untouched. |
+| Job already completed by another accepted submission | `409 JOB_ALREADY_COMPLETED` | Kept as `NEEDS_REVIEW`. |
+| A device serial number already installed elsewhere | `409 DEVICE_ALREADY_INSTALLED` | Nothing recorded. |
+| Evidence key not under `jobs/<job id>/`, a repeated serial, a repeated file | `422` | Nothing recorded. |
+| Bad body (hash, kind, quantity, id) | `400 VALIDATION_FAILED` | Nothing recorded. |
+| Job in another branch, or open at the current version but assigned to someone else | `404` | |
+| `clientSubmissionId` already used for another job or engineer | `422 IDEMPOTENCY_KEY_REUSED` | |
 
-An optional `POST /sync/submissions` takes a list of submissions and answers a result per item (`200`), so a phone that was offline for a day sends one request and each item succeeds or fails on its own.
+Held submissions keep the devices as not installed, so a held submission never blocks a serial number. The unique index on a device serial number covers installed devices only.
+
+### `GET /installation-jobs/{id}/submissions`
+
+Newest first, each with its devices, materials and evidence. This is where the office sees what a held submission reports.
 
 ### `POST /installation-jobs/{id}/submissions/{submissionId}/resolve`
 
-Office decision on a held submission: `{ "decision": "accept" | "reject", "note": "…" }`. `accept` is allowed only if the job is still completable and the service is not cancelled, otherwise `409`. Audited, and an accepted resolution runs the same service check as a normal completion.
+Office decision on a held submission: `{ "decision": "accept" | "reject", "note": "..." }`. `accept` completes the job from the held submission and marks its devices installed, and is allowed only while the job is open (`409 JOB_ALREADY_COMPLETED` or `409 JOB_NOT_OPEN` otherwise, and `409 DEVICE_ALREADY_INSTALLED` if a serial was installed elsewhere in the meantime). `reject` closes it and leaves the job open. A submission that is not held answers `409`. Both decisions are audited with who made them.
 
 ---
 

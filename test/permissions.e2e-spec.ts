@@ -65,7 +65,7 @@ describe('Roles, permissions and ownership (e2e)', () => {
 			await seedReferenceData(db)
 			await seedReferenceData(db)
 			expect(await db.rolePermission.count()).toBe(before)
-			expect(await db.permission.count()).toBe(9)
+			expect(await db.permission.count()).toBe(12)
 
 			await db.rolePermission.deleteMany({
 				where: { role: { name: 'customer' }, permission: { key: 'invoices.read' } },

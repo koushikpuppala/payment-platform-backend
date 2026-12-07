@@ -8,9 +8,10 @@ model Branch {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  userBranches UserBranch[]
-  invoices     Invoice[]
-  payments     Payment[]
+  userBranches     UserBranch[]
+  invoices         Invoice[]
+  payments         Payment[]
+  installationJobs InstallationJob[]
 
   @@unique([code], map: "branch_code_unique")
   @@map("branches")

@@ -1,0 +1,27 @@
+// A device (with a serial number) or a quantity of material the engineer reports using on a submission.
+// `installed` is true only for an accepted submission. The partial unique index on the serial number is limited to
+// installed devices, so one device cannot be installed in two places, while a held submission may still carry the
+// serial it reports. Accepting a held submission flips `installed` and meets the same index.
+// CHECKs (hand written in the `installation_jobs` migration): quantity > 0, a device has a serial number and quantity 1.
+model JobMaterial {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  submissionId String       @map("submission_id") @db.Uuid
+  kind         MaterialKind
+  sku          String
+  serialNumber String?      @map("serial_number")
+  quantity     Int          @default(1)
+  installed    Boolean      @default(false)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission JobSubmission @relation(fields: [submissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([serialNumber], where: raw("kind = 'device' AND installed = true"), map: "job_material_installed_serial_unique")
+  @@index([submissionId], map: "job_material_submission_id_index")
+  @@map("job_materials")
+}
+
+enum MaterialKind {
+  DEVICE   @map("device")
+  MATERIAL @map("material")
+}
