@@ -241,7 +241,7 @@ Starts a payment for the full outstanding balance of an invoice. `Idempotency-Ke
 
 ```http
 POST /api/v1/payments
-Idempotency-Key: pay-0192f4d0-attempt-1
+Idempotency-Key: example-key-1
 ```
 ```json
 { "invoiceId": "0192f4b8-2a31-7c4e-8d55-6f1f1b0a7c10" }
