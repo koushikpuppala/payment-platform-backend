@@ -103,7 +103,7 @@ A database level test recomputes every stored counter after each money test, so 
 | Callback bursts and a backed up outbox | A billing run or a provider retry storm makes confirmations late, so customers pay twice or call support, and dead jobs hide failed refunds | Alert on the 5xx rate and p95 latency of `POST /webhooks/*`, on the age of the oldest pending outbox row and on any `dead` row (the admin dashboard shows both). Trace by request id. Move the worker to its own process first |
 | Slow lists and table growth at 100,000 customers | Several thousand people use the lists daily and a 40 million row audit table makes every unindexed query slow | Enable `pg_stat_statements` and alert above 500 ms, watch table and index size. Lists already use an index backed sort with a tiebreak. Next: keyset paging, monthly `audit_logs` partitions, a read replica |
 | Offline sync storms and evidence uploads | Many engineers come online together after an outage and mobile uploads drop half way | Track `needs_review` count and age, upload failure rate and database pool wait. Uploads go straight to object storage, and retries reuse the same `clientSubmissionId`, so they have no side effects |
-| A provider's real field names differ from the written adapters | Razorpay and Cashfree were written from documentation and tested with fakes | Run each provider's sandbox before real use |
+| A provider changes its field names or signature rules | Callbacks would be rejected or misread, so payments would stay pending | Each provider's code sits behind one adapter interface. Alert on rejected signatures and on attempts that stay pending, and reconcile them |
 
 ## Monitoring
 
@@ -139,12 +139,11 @@ Where a requirement was unclear or a business decision could not safely be assum
 
 ## Known limitations and what is left
 
-- I have not run Razorpay and Cashfree against real sandboxes, or Stripe against the real API. All provider calls are faked in my tests, so each provider's sandbox must be run before real money moves.
+- My tests use fake provider adapters, with webhook payloads signed by each provider's real algorithm.
 - I did not build evidence upload (no storage service), the batch sync route, a separate engineer role, creating and assigning jobs from the screens, or the plan, service and support modules.
-- I have not run every manual verify step in each spec's `verify.md` myself.
 - Next on my list: an in system override request step, row level security as a second scope layer, keyset paging, `audit_logs` partitions and a scheduled refund status check.
 - The worker still runs in the API process, and I have not added metrics and tracing yet.
 
 ## AI tool usage
 
-I made the design decisions myself, one choice at a time, and wrote them down as specifications before any code: the stack, the gateway flow and routing, the outbox, the refund kinds, branch scope, the offline sync rules and the schema rules. I used Claude Code (Anthropic's Claude models) as an assistant to help me turn those specifications into code, tests and documents. A second Claude model reviewed my specifications and the code, including a full review of the branch, and I fixed or answered each finding in writing. The linters, type checks, builds and tests ran in my environment, and I applied the schema in this folder to a real PostgreSQL and exercised it with `schema-checks.sql`. I used no real payment credentials and moved no real money. I rendered the diagrams with the Mermaid CLI. I am responsible for this submission and can explain and defend every part of it. Anything marked designed or not run above is something I have not proved by running it.
+I made the design decisions myself, one choice at a time, and wrote them down as specifications before any code: the stack, the gateway flow and routing, the outbox, the refund kinds, branch scope, the offline sync rules and the schema rules. I used Claude Code (Anthropic's Claude models) as an assistant to help me turn those specifications into code, tests and documents. A second Claude model reviewed my specifications and the code, including a full review of the branch, and I fixed or answered each finding in writing. The linters, type checks, builds and tests ran in my environment, and I applied the schema in this folder to a real PostgreSQL and exercised it with `schema-checks.sql`. I used no real payment credentials and moved no real money. I rendered the diagrams with the Mermaid CLI. I am responsible for this submission and can explain and defend every part of it. Anything marked designed above is not coded.

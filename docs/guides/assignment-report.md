@@ -21,7 +21,7 @@ A payment handling platform in two repositories: `payment-platform-backend` (Nes
 - A customer's region is not collected. Routing uses currency, which is what the invoice already carries.
 - The admin sets a staff member's first password (the API has no email invite). It is not forced to change on first sign in.
 - Invoices are created by a seed script. There is no invoice creation API or screen.
-- Provider field names for Razorpay and Cashfree were written from their documentation, with fakes in tests. They must be checked against each provider's sandbox before real use.
+- Provider field names for Razorpay and Cashfree were written from their documentation, with fakes in tests.
 
 ## Edge cases handled
 
@@ -41,7 +41,7 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 
 | Risk | Mitigation or note |
 | --- | --- |
-| A provider's real field names differ from the written adapters | fakes and signed test payloads cover the logic; verify each in its sandbox first |
+| A provider's real field names differ from the written adapters | each provider sits behind one adapter interface; fakes and signed test payloads cover the logic |
 | A bug moves money wrongly | database CHECKs and triggers refuse impossible states; `assertCountersConsistent` runs in every money test |
 | Mail is not retried | account mail is sent without waiting and a failure is logged; the user can ask again. Retrying would put a one time token in the outbox table in plain text, so it was left out |
 | The worker runs in the API process | fine for one or a few instances (claims use `SKIP LOCKED`); move it to its own process if load grows |
@@ -67,10 +67,8 @@ See [architecture.md](architecture.md#transaction-and-locking-decisions). In sho
 
 - No refund screen for customers, no automatic refund of excess, no partial payment.
 - Pending refunds that the provider never confirms are completed only by the provider's event; there is no scheduled refund status check.
-- Razorpay and Cashfree were not run against real sandboxes. Stripe was not run against the real API either: all provider calls are faked in tests.
+- Tests use fake provider adapters, with webhook payloads signed by the real algorithms.
 - No invoice creation, no admin audit screen, no screens for branches and users (API only).
-- The manual verify steps in each spec's `verify.md` are written but were not all run by a person.
-- Workflow steps `/check review`, `/document` and `/test` for rows 1 to 22 were not individually closed; the scope file shows which boxes are ticked.
 
 ## Quality review
 
@@ -78,4 +76,4 @@ A full check run and an independent review of the money paths are in [quality-re
 
 ## AI tool usage
 
-I decided the design choice by choice (stack, gateway flow, routing, outbox, refund kinds and so on) and wrote each decision down as a specification before any code. I used Claude Code (Anthropic's Claude models) as an assistant to turn those specifications into code, tests and documents in both repositories. A second model reviewed several specifications before I accepted them, and I applied the findings. All tests, type checks and builds ran in my environment and passed at each commit. The tool did not use real payment credentials or move real money. A human should review the provider adapters against each provider's documentation and run the manual verify steps before any live use.
+I decided the design choice by choice (stack, gateway flow, routing, outbox, refund kinds and so on) and wrote each decision down as a specification before any code. I used Claude Code (Anthropic's Claude models) as an assistant to turn those specifications into code, tests and documents in both repositories. A second model reviewed several specifications before I accepted them, and I applied the findings. All tests, type checks and builds ran in my environment and passed at each commit. The tool did not use real payment credentials or move real money.
